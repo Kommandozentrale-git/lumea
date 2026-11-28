@@ -865,3 +865,12 @@ Object.assign(I18N.it||{},{'Schärfe wird berechnet…':'Calcolo della nitidezza
   '„Unscharf retten“ geöffnet. Lumea misst die Unschärfe und schärft sanft nach.':'„Salva foto sfocata” aperto. Lumea misura la sfocatura e rende nitido con delicatezza.','„Bild erweitern“ geöffnet. Wähle ein Format und tippe auf Erweitern.':'„Estendi immagine” aperto. Scegli un formato e tocca Estendi.','Tippe jetzt auf die Person, die weg soll.':'Ora tocca la persona da togliere.','Für eine neue Frisur nutzt Lumea Gemini. Tippe auf „Mit Gemini ausprobieren“.':'Per una nuova acconciatura Lumea usa Gemini. Tocca „Prova con Gemini”.',
   'Automatisch messen':'Misura automaticamente','Erweitern':'Estendi','Mit Gemini ausprobieren':'Prova con Gemini','Unschärfe':'Sfocatura','Platz dazu':'Spazio aggiunto','Lumea misst, wie unscharf das Foto ist …':'Lumea misura quanto è sfocata la foto …',
   'Unscharf retten':'Salva foto sfocata','Bild erweitern':'Estendi immagine','Personen entfernen':'Rimuovi persone','Neue Frisur (Gemini)':'Nuova acconciatura (Gemini)','Tippe auf die Person, die weg soll.':'Tocca la persona da togliere.','Rundum':'Tutto intorno','Gleichmäßig':'Uniforme','Oben / links':'Sopra / sinistra','Unten / rechts':'Sotto / destra','Stark unscharf? Mit Gemini retten':'Molto sfocata? Salva con Gemini','Viel mehr Umgebung mit Gemini':'Molto più ambiente con Gemini'});
+// Gemini-Rückweg gut sichtbar: Knopf direkt unter „Foto wählen“ (vorher ganz unten auf der Startseite)
+function v8GemReturnBtn(){const wo=$('#wOpen');if(!wo)return;let b=$('#wGemBack');
+  if(!b){document.querySelectorAll('#welcome .wi > button.btn').forEach(x=>{if(/Gemini/.test(x.textContent)&&x.id!=='wGemBack')x.remove()});
+    b=h('button',{class:'btn',id:'wGemBack',style:'margin:12px auto 0;display:flex;gap:8px;align-items:center',html:IC(ICONS.ki)+esc(T('Gemini-Bild zurückholen (Gesicht wieder einsetzen)'))});b.onclick=()=>pvOpenReturn()}
+  if(b.previousElementSibling!==wo)wo.after(b)}
+v8GemReturnBtn();setTimeout(v8GemReturnBtn,400);
+{const w=$('#welcome');if(w)new MutationObserver(()=>{if(!w.hidden)setTimeout(v8GemReturnBtn,50)}).observe(w,{attributes:true,attributeFilter:['hidden']})}
+Object.assign(I18N.ro||{},{'Gemini-Bild zurückholen (Gesicht wieder einsetzen)':'Adu înapoi imaginea Gemini (reintrodu fața)'});
+Object.assign(I18N.it||{},{'Gemini-Bild zurückholen (Gesicht wieder einsetzen)':'Recupera immagine Gemini (rimetti il viso)'});
