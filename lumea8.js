@@ -885,3 +885,19 @@ v8GemReturnBtn();setTimeout(v8GemReturnBtn,400);
 {const w=$('#welcome');if(w)new MutationObserver(()=>{if(!w.hidden)setTimeout(v8GemReturnBtn,50)}).observe(w,{attributes:true,attributeFilter:['hidden']})}
 Object.assign(I18N.ro||{},{'Gemini-Bild zurückholen (Gesicht wieder einsetzen)':'Adu înapoi imaginea Gemini (reintrodu fața)'});
 Object.assign(I18N.it||{},{'Gemini-Bild zurückholen (Gesicht wieder einsetzen)':'Recupera immagine Gemini (rimetti il viso)'});
+// ---------- Gemini-Teilen: Kennzeichen-Finder strenger, Zurückholen nur Kopf ----------
+// Ein Kennzeichen ist breiter als hoch, nicht riesig und hat Schrift (viele senkrechte Kanten in einer Zeile).
+function v8PlateLike(src,b){const ar=b.w/Math.max(1,b.h);if(ar<1.6||ar>7)return false;if(b.w*b.h>src.width*src.height*.04)return false;if(b.w<12||b.h<5)return false;
+  const w=Math.max(8,Math.round(Math.min(160,b.w))),hh=Math.max(4,Math.round(w/ar));const c=mk(w,hh),g=c.getContext('2d',{willReadFrequently:true});g.drawImage(src,b.x,b.y,b.w,b.h,0,0,w,hh);const d=g.getImageData(0,0,w,hh).data;
+  const L=i=>d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11;let best=0,lo=255,hi=0;
+  for(const fy of [.4,.5,.6]){const y=Math.round(hh*fy);let n=0,last=0;for(let x=1;x<w;x++){const v=L(y*w+x),dv=v-L(y*w+x-1);if(v<lo)lo=v;if(v>hi)hi=v;if(Math.abs(dv)>18){const s=Math.sign(dv);if(s!==last){n++;last=s}}}best=Math.max(best,n)}
+  return best>=8&&hi-lo>70}
+{const _dp=pvDetectPlates;pvDetectPlates=async function(src){const L=await _dp(src);return L.filter(r=>{const core={x:r.x+r.w*.12/1.24,y:r.y+r.h*.3/1.6,w:r.w/1.24,h:r.h/1.6};return (r.score||0)>=.5&&v8PlateLike(src,core)})}}
+// Zurückholen: standardmäßig nur Gesichter einsetzen, alles andere bleibt wie von Gemini
+{const _pr9=pvReinsert;pvReinsert=async function(R,rec){if(!rec||PV._allRegs)return _pr9(R,rec);const faces=rec.regions.filter(r=>r.type==='face');
+  if(!faces.length||faces.length===rec.regions.length)return _pr9(R,rec);const res=await _pr9(R,{...rec,regions:faces});res._rec={...rec,regions:faces};res._others=rec.regions.length-faces.length;res._full=rec;return res}}
+{const _pres=pvResult;pvResult=function(R,res,rec){_pres(R,res,res._rec||rec);if(!res._others)return;const s=[...document.querySelectorAll('.modal')].pop();if(!s)return;
+  const n=s.querySelector('.note');if(n)n.insertAdjacentHTML('beforeend',' '+esc(T('Nur der Kopf wurde zurückgesetzt. Andere verpixelte Stellen bleiben so, wie Gemini sie geliefert hat.')));
+  const row=s.querySelector('.btns');if(row)row.append(btn(T('Auch die anderen Stellen zurücksetzen')+' ('+res._others+')',async()=>{s.remove();busy(true,'Originale werden eingesetzt …');await nextFrame();PV._allRegs=true;let r2;try{r2=await pvReinsert(R,res._full)}catch(e){busy(false);toast('Einsetzen fehlgeschlagen');return}finally{PV._allRegs=false}busy(false);_pres(R,r2,res._full)}))}}
+Object.assign(I18N.ro||{},{'Nur der Kopf wurde zurückgesetzt. Andere verpixelte Stellen bleiben so, wie Gemini sie geliefert hat.':'A fost readus doar capul. Celelalte zone pixelate rămân cum le-a livrat Gemini.','Auch die anderen Stellen zurücksetzen':'Readu și celelalte zone'});
+Object.assign(I18N.it||{},{'Nur der Kopf wurde zurückgesetzt. Andere verpixelte Stellen bleiben so, wie Gemini sie geliefert hat.':'È stata ripristinata solo la testa. Le altre zone pixelate restano come le ha consegnate Gemini.','Auch die anderen Stellen zurücksetzen':'Ripristina anche le altre zone'});
