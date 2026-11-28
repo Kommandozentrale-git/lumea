@@ -720,3 +720,58 @@ async function m7DesignToGemini(){
   const box=h('div',{class:'priv',style:'margin-top:8px'});box.innerHTML='<div><b>Fotoecht machen:</b> Hier siehst du deinen Entwurf als Skizze am Körper. Damit er wie ein echtes Foto aussieht, schickt Lumea dein Foto und den Entwurf an Gemini. Gesichter bleiben dabei auf Wunsch verpixelt und werden beim Zurückholen wieder eingesetzt.</div>';
   const row=h('div',{class:'btns',style:'margin-top:8px'},btn('Mit Gemini fotoecht anziehen',()=>m7DesignToGemini(),true));
   e.prepend(box,row)}}
+
+/* =========================================================
+   KI-Assistent v7: Tippfehler und freie Formulierungen, ehrliche Rückmeldung, lesbares Fenster
+   ========================================================= */
+{const st=document.createElement('style');st.textContent='.modal .card2.glass{background:rgba(20,17,25,.97)}.modal{background:rgba(5,4,8,.72)}';document.head.appendChild(st)}
+// mehr freie Formulierungen
+AS_KW.bright.push('luminos','luminoasa','lumineaza','mai deschis','mai clar','luminozitate','hell','mehr licht','heller machen','chiaro','piu chiaro','luminosita','schiarisci','illumina','piu luce');
+AS_STR.find(x=>x[1]===.5)[0].push('ceva','un pic','putin mai','un po','un poco','ein wenig','ein bisschen');
+AS_KW.bright.push('dunkel','zu dunkel','intunecat','intunecata','intunecos','prea intunecat','scura','scuro','troppo scura','buia','buio');
+AS_KW.makeup.push('make up','machiaj','trucca','truccata');AS_KW.remove.push('raus','rausnehmen','entferne','wegmachen','sterge-l','toglilo');AS_KW.smile.push('zambesc','zambeasca','zambeste','sorridere','sorridi','grinsen','lachen');
+Object.assign(AS_COL,{verzi:'#2f8a4a',verdi:'#2f8a4a',rosii:'#c8102e',albastri:'#1f4fb0',albastre:'#1f4fb0',negri:'#111111',negre:'#111111',azzurri:'#5ab0f0',neri:'#111111',bianchi:'#ffffff',rossi:'#c8102e',rosse:'#c8102e',blaue:'#1f4fb0',rote:'#c8102e',grune:'#2f8a4a',schwarze:'#111111'});
+AS_KW.nails.push('smalto','nagellack','lac de unghii','oja','ojă','manichiura','pedichiura');
+AS_KW.slim.push('bauch','flacher','flach','burta','burtica','pancia','piatta','dimagrisci');
+AS_KW.bg.push('hintergrund','im hintergrund','fundal','in spate','sfondo','dietro');
+// Wortschatz für Tippfehler-Korrektur
+const AS_VOC=(()=>{const v=new Set();const addW=s=>String(s).split(/\s+/).forEach(w=>{w=w.replace(/[^a-z0-9-]/g,'');if(w.length>=4)v.add(w)});
+  Object.values(AS_KW).forEach(l=>l.forEach(addW));Object.keys(AS_COL).forEach(addW);
+  for(const T of [AS_SCENE,AS_NAILD,AS_SHAPE,AS_MAT,AS_LEN,AS_STR])T.forEach(([ws])=>ws.forEach(addW));
+  ['balayage','ombre','strahnen','glanz','gloss','lucios','lucido','glitzer','schimmer','sclipici','brillantini','katze','pisica','gatto','augen','ochi','occhi','natur','natural','naturale','sommer','estate','glam','abend','seara','sera','schmal','subtire','sottile','lunga','lunghe','scurte','corte'].forEach(addW);return [...v]})();
+function asLev(a,b,max){if(Math.abs(a.length-b.length)>max)return max+1;let p=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){const c=[i];let mn=i;for(let j=1;j<=b.length;j++){c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));if(c[j]<mn)mn=c[j]}if(mn>max)return max+1;p=c}return p[b.length]}
+function asFix(w){if(w.length<5||AS_VOC.includes(w)||/^#|^\d/.test(w))return w;const max=w.length>=8?2:1;let best=w,bd=max+1;for(const v of AS_VOC){if(v[0]!==w[0]&&max<2)continue;const d=asLev(w,v,max);if(d<bd||(d===bd&&v.length===w.length)){bd=d;best=v}}return bd<=max?best:w}
+{const _n=asNorm;asNorm=function(s){let t=_n(s);t=t.replace(/ schwarz ?- ?weiss| schwarz weiss/g,' schwarzweiss').replace(/ bianco e nero/g,' bianconero').replace(/ alb (si |-)?negru/g,' alb-negru').replace(/ ma (?=[a-z]{4,})/g,' mai ').replace(/ sa par /g,' sa arat ').replace(/ fata mai (subtire|ingusta)/g,' gesicht schmaler').replace(/ (viso|faccia) piu (sottile|magro|stretto)/g,' gesicht schmaler').replace(/ (schmaleres|schlankeres|dunneres) gesicht/g,' gesicht schmaler').replace(/ piu(?=[a-z])/g,' piu ');return ' '+t.trim().split(' ').map(asFix).join(' ')+' '}}
+// ehrliche Rückmeldung bei gemalten Hintergründen
+const AS_BGNOTE={de:(n)=>`Hinweis: Das ist ein gemalter, unscharfer Hintergrund mit ${n}-Stimmung, kein echtes Foto von einem Ort. Für einen echten Ort: unter „Hintergrund“ → „In eigenes Foto“ ein Foto wählen, oder „An Gemini teilen“ → „Hintergrund / Szene“.`,
+  ro:(n)=>`Atenție: este un fundal pictat, estompat, cu atmosferă de ${n}, nu o fotografie reală a unui loc. Pentru un loc real: la „Fundal” → „În propria fotografie” alege o poză, sau „Trimite la Gemini” → „Fundal / scenă”.`,
+  it:(n)=>`Nota: è uno sfondo dipinto e sfocato con atmosfera ${n}, non una vera foto di un luogo. Per un luogo reale: in „Sfondo” → „Nella tua foto” scegli una foto, oppure „Condividi con Gemini” → „Sfondo / scena”.`};
+{const _run=asRun;asRun=async function(text){const r=await _run(text);try{const t=asNorm(text);const sc=asPick(t,AS_SCENE);
+  if(sc!=null&&r.length&&r[0].includes(asT('bg'))&&S.bg&&S.bg.type==='scene'){const nm=sc>=20?PLACES[sc-20]:(asT('bg'));const tr=typeof trStr==='function'?trStr(nm):nm;r.push((AS_BGNOTE[asLang()]||AS_BGNOTE.de)(tr))}}catch(e){}return r}}
+
+// --- Verstehen: Absichten bestimmen (gleiche Reihenfolge wie asRun), für Rückfragen und Tests ---
+const AS_SPLIT=/ und | dann | sowie | si | apoi | e | ed | poi | anche |,| plus /;
+function asIntents(text){const out=[];const parts=asNorm(text).split(AS_SPLIT).map(x=>' '+x.trim()+' ').filter(x=>x.trim());
+  for(const t of parts){const col=asColor(t);let k=null;
+    if(asHas(t,AS_KW.undo))k='undo';else if(asHas(t,AS_KW.save))k='save';else if(asHas(t,AS_KW.holo))k='holo';else if(asHas(t,AS_KW.nails))k='nails';
+    else if(['dress','tshirt','hoodie','pulli','blazer','jacke','rock','hose','top','bluse','korsett'].some(g=>asHas(t,AS_KW[g])))k='dress';
+    else if(asHas(t,AS_KW.bg)||asPick(t,AS_SCENE)!=null&&!asHas(t,AS_KW.hair.concat(AS_KW.makeup,AS_KW.beauty,AS_KW.lips,AS_KW.shadow,AS_KW.blush))){k=asHas(t,AS_KW.remove)&&asPick(t,AS_SCENE)==null?'remove':asHas(t,AS_KW.blur)?'blur':'bg'}
+    else for(const c of ['hair','lips','shadow','liner','lashes','blush','brows','iris','teeth','blemish','beauty','makeup','skin','slim','legs','smile']){if(asHas(t,AS_KW[c])){k=c;break}}
+    if(!k&&asHas(t,AS_KW.face)&&asHas(t,['schmal','subtire','sottile','slim','dunn']))k='face';
+    if(!k)for(const c of ['bw','vintage','warm','bright'])if(asHas(t,AS_KW[c])){k=c;break}
+    if(!k&&col&&asHas(t,['augen','ochi','occhi']))k='iris';
+    if(k==='makeup'&&asHas(t,AS_KW.beauty))k='beauty';
+    if(k)out.push(k);else if(col)out.push('?color');else if(t.trim().length>2)out.push('?')}
+  return out}
+
+// Rückfrage statt „nicht verstanden“
+const AS_ASK={de:{col:'Wofür soll die Farbe sein?',gen:'Das habe ich noch nicht sicher verstanden. Meinst du eines davon? Tippe an oder schreib es etwas anders.',parts:{lips:'Lippen',hair:'Haare',nails:'Nägel',dress:'Kleid',bg:'Hintergrund',bright:'heller',beauty:'schöner machen',slim:'schlanker'}},
+  ro:{col:'Pentru ce să fie culoarea?',gen:'Nu sunt încă sigur ce vrei. Te referi la una dintre acestea? Atinge sau scrie altfel.',parts:{lips:'buze',hair:'păr',nails:'unghii',dress:'rochie',bg:'fundal',bright:'mai luminos',beauty:'mai frumoasă',slim:'mai slabă'}},
+  it:{col:'Per cosa dev’essere il colore?',gen:'Non ho ancora capito bene. Intendi una di queste? Tocca o scrivilo in un altro modo.',parts:{lips:'labbra',hair:'capelli',nails:'unghie',dress:'vestito',bg:'sfondo',bright:'più luminoso',beauty:'più bella',slim:'più magra'}}};
+function asAskChips(opts){setTimeout(()=>{const log=document.querySelector('.aslog');const inp=document.querySelector('.asin');const go=document.querySelector('.asrow .btn');if(!log||!inp||!go)return;
+  const row=h('div',{style:'display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 6px;flex:none'});opts.forEach(o=>row.append(h('button',{class:'chip',onclick:()=>{inp.value=o;go.click();row.remove()}},o)));log.append(row);log.scrollTop=1e9;requestAnimationFrame(()=>{log.scrollTop=1e9;row.scrollIntoView({block:'end'})})},60)}
+{const _run=asRun;asRun=async function(text){const r=await _run(text);if(!S.photo||!(r.length===1&&r[0]===asT('none')))return r;
+  const A=AS_ASK[asLang()]||AS_ASK.de;const I=asIntents(text);const t=asNorm(text);const col=asColor(t);
+  let cname='';if(col){for(const k in AS_COL)if(AS_COL[k]===col&&t.includes(' '+k)){cname=k;break}}
+  if(I.includes('?color')&&cname){asAskChips(['lips','hair','nails','dress'].map(k=>A.parts[k]+' '+cname));return [A.col]}
+  asAskChips(['lips','hair','nails','dress','bg','bright','beauty'].map(k=>A.parts[k]));return [A.gen]}}
