@@ -1,0 +1,108 @@
+Lumea Fotostudio – Version 7
+============================
+
+Diese Dateien sind die komplette App. Es gibt kein Ablaufdatum, keine Lizenzprüfung,
+kein Konto und keinen Server von uns. Nach dem ersten Öffnen läuft alles offline.
+
+
+1. Dauerhaft ins Netz stellen (kostenlos, einmalig)
+---------------------------------------------------
+Eine PWA braucht eine https-Adresse, sonst lässt sie sich nicht installieren.
+
+Variante A – Netlify Drop (am einfachsten)
+  1. Am Laptop https://app.netlify.com/drop öffnen und ein kostenloses Konto anlegen
+     (mit Konto bleibt die Seite dauerhaft, ohne Konto wird sie nach 1 Stunde gelöscht).
+  2. Den entpackten Ordner "lumea-pwa" in das Fenster ziehen.
+  3. Die angezeigte Adresse (…netlify.app) aufschreiben.
+
+Variante B – GitHub Pages
+  1. Neues öffentliches Repository anlegen, alle Dateien hochladen.
+  2. Settings > Pages > Branch "main" wählen. Adresse: https://NAME.github.io/REPO/
+
+Beide sind dauerhaft kostenlos. Auch wenn die Seite irgendwann offline geht:
+die installierte App auf dem Handy läuft weiter, weil alles im Gerät gespeichert ist.
+
+
+2. Auf dem Handy installieren
+-----------------------------
+  iPhone: Adresse in Safari öffnen > Teilen-Symbol > "Zum Home-Bildschirm".
+  Android: Adresse in Chrome öffnen > Menü (drei Punkte) > "App installieren".
+  Danach einmal mit Internet öffnen und warten, bis die App fertig geladen hat
+  (ca. 130 MB KI-Modelle, werden automatisch im Gerät gespeichert).
+  Ab dann funktioniert alles im Flugmodus.
+
+
+3. Damit der Browser nichts löscht
+----------------------------------
+  - Die App bittet den Browser beim Start um "dauerhaften Speicher"
+    (navigator.storage.persist). Chrome/Android erlaubt das bei installierten Apps.
+  - iPhone: Die App unbedingt über "Zum Home-Bildschirm" installieren. Safari löscht
+    Daten von Webseiten, die 7 Tage nicht benutzt wurden – bei Home-Bildschirm-Apps
+    nicht.
+  - Nicht "Verlauf und Websitedaten löschen" für diese Adresse antippen.
+  - Gespeicherte Nageldesigns liegen im Gerät. Fertige Bilder immer mit "Sichern"
+    in die Fotos legen – das ist die eigentliche Sicherung.
+
+
+4. Neu in Version 7
+-------------------
+  Mode         "Kleidung umfärben": Die App erkennt Oberteil und Unterteil (oder ein
+               Kleid) und färbt den echten Stoff um. Falten, Licht und Schatten kommen
+               aus deinem Foto, darum wirkt nichts aufgeklebt. Farbe oder Muster,
+               "Altes Muster behalten" regelt, ob z. B. ein Leo-Print durchscheint.
+               Der alte Generator, der Kleidung aufgemalt hat, ist entfernt.
+  Entwerfen    "Kleidung entwerfen": Schnitt, Länge, Stoff, Farbe und Muster selbst
+               wählen. Die App zeigt den Entwurf als Skizze am Körper. Mit
+               "Mit Gemini fotoecht anziehen" gehen Foto und Entwurf zusammen an
+               Gemini (Vorschau, Gesichter auf Wunsch verpixelt, Wunschtext). Das
+               Ergebnis über "Gemini-Bild zurückholen" öffnen: Lumea setzt das
+               Original-Gesicht wieder ein.
+  Nägel        "Nägel antippen": Jeden Nagel einmal antippen. Die App sucht dort die
+               echte Nagelform und lackiert nur den Nagel, mit dem Glanz aus dem Foto.
+               Nochmal tippen entfernt den Lack. Keine geratenen Nägel mehr.
+               "Altes Design: entfernen" deckt Muster und Linien des alten Lacks
+               ganz ab; "durchscheinen" lässt sie unter dem neuen Lack sichtbar.
+  Hintergrund  "In eigenes Foto": Die Person kommt in derselben Größe wie im
+               Originalfoto ins neue Bild. Helligkeit, Lichtfarbe, Kontrast, Sättigung,
+               Schärfe und Körnung werden angeglichen, Nebenfiguren am Bildrand
+               weggelassen, dazu ein weicher Bodenschatten.
+  Gemini       Neue Vorlagen "Outfit ändern" und "Nägel lackieren". Ins Textfeld
+               schreibst du, was dir nicht gefällt oder was du willst. Gesichter
+               bleiben auf Wunsch verpixelt und werden beim Zurückholen wieder
+               eingesetzt; "Ungefiltert" geht nur bewusst mit Häkchen.
+
+
+5. Was lokal geht und was Gemini braucht
+----------------------------------------
+  Lokal (im Handy, nichts geht raus): Kleidung umfärben und mit Muster versehen,
+  Nägel antippen und lackieren, Hintergrund tauschen, alle Retusche-Werkzeuge.
+  Nur mit Gemini: ein NEUER Schnitt (aus Jeans und Shirt wird ein Kleid), sehr helle
+  Naturnägel oder French-Nägel komplett neu lackieren, Licht komplett umbauen.
+
+
+6. Ehrliche Grenzen (selbst geprüft)
+------------------------------------
+  - Umfärben: Bei zwei Kleidungsstücken in derselben Farbe (z. B. schwarzes
+    Sport-Outfit) ist die Grenze an der Taille manchmal ungenau. Dann "Alles" wählen.
+  - Gemusterte Stoffe, die der Hautfarbe ähneln (Leo-Print am Saum), werden am Rand
+    nicht immer ganz erfasst; Ärmelbündchen direkt am Rock können mitgefärbt werden.
+    Nachbessern mit Stoff-Pinsel bzw. Radieren.
+  - Durchsichtige Stoffe (Mesh) färben die Haut darunter leicht mit.
+  - Nägel: Kräftig lackierte Nägel werden sehr gut gefunden; der neue Lack bekommt
+    die echte Nagelform bis zur Kante, Wölbung und Glanzstreifen. Helle Natur- oder
+    French-Nägel unterscheiden sich kaum von Haut und Hintergrund. Die App lackiert
+    sie deshalb nicht, sondern verweist auf Gemini ("Nägel lackieren").
+  - Hintergrund: Richtung und Härte des Lichts auf der Person ändert die App nicht.
+    Wähle ein Hintergrundfoto mit ähnlichem Licht (Sonne zu Sonne, bewölkt zu
+    bewölkt, Abendsonne zu Abendsonne). Gegenstände im Vordergrund des neuen Bildes
+    (Stuhl, Tisch) landen hinter der Person.
+  - Gemini-Rückweg klappt, wenn Gemini Ausschnitt und Pose beibehält. Sonst sagt die
+    App das und setzt nichts Falsches ein.
+  - Ein Kleidungsstück zu finden dauert auf dem Handy beim ersten Mal 10 bis 30
+    Sekunden.
+
+
+Technik: Die Content-Security-Policy in index.html verbietet der App jede Verbindung
+zu fremden Servern. KI-Modelle: MediaPipe (Apache 2.0), Robust Video Matting (GPL-3.0),
+BodyPix (Apache 2.0), MI-GAN (MIT), open-image-models Kennzeichen-Erkennung (MIT),
+ONNX Runtime Web (MIT).
