@@ -1,4 +1,4 @@
-Lumea Fotostudio – Version 7
+Lumea Fotostudio – Version 8
 ============================
 
 Diese Dateien sind die komplette App. Es gibt kein Ablaufdatum, keine Lizenzprüfung,
@@ -43,6 +43,75 @@ die installierte App auf dem Handy läuft weiter, weil alles im Gerät gespeiche
   - Gespeicherte Nageldesigns liegen im Gerät. Fertige Bilder immer mit "Sichern"
     in die Fotos legen – das ist die eigentliche Sicherung.
 
+
+4a. Neu in Version 8 (Paket A)
+-----------------------------
+  Formen       Bei "Körper formen" und "Gesicht formen" gibt es den Schalter
+               "Hintergrund: Gerade halten". Fliesen, Türrahmen und Linien hinter
+               der Person werden nicht mehr mitgezogen: Die Person wird für sich
+               verformt, der Hintergrund bleibt, wie er war, und der frei werdende
+               Streifen wird mit dem Hintergrund daneben gefüllt (Fugen laufen gerade
+               weiter). Linien, die vorher hinter der Person versteckt waren, kann die
+               App nicht erfinden – dort bleibt glatte Wand.
+  Haut         Beim Glätten legt die App feine Hautkörnung zurück, damit die Haut
+               nicht wie Plastik aussieht. Der Unterschied ist bewusst klein.
+  Sichern      Vor dem Speichern prüft ein "Echtheits-Check": verbogener
+               Hintergrund, zu glatte Haut, zu große Augen, zu schmaler Kiefer,
+               Körnung passt nicht zum neuen Hintergrund. Antippen zeigt die Stelle.
+               Abschalten geht im selben Kasten.
+  Looks        Unter jedem Look: "Stärke je Bereich" (Haut, Augen, Lippen, Wangen,
+               Brauen, Form) einzeln von 0 bis 150 %.
+  Licht        Neues Werkzeug "Lichtrichtung" im Reiter Licht: Punkt auf dem Feld
+               ziehen = woher das Licht kommt. Stärke, Schatten, Weichheit,
+               Lichtfarbe. "Richtung aus dem Hintergrund" rät die Richtung.
+               Das ist ein sanftes Nachlicht, kein komplett neues Studio-Licht.
+
+
+4b. Neu in Version 8 (Paket B)
+-----------------------------
+  Gesicht      "Gesicht formen" hat neue Regler: Doppelkinn weg, Brauen heben,
+               Lippenvolumen, Oberlippe, Symmetrie (gleicht beide Hälften etwas an).
+  Körper       "Körper formen" hat neue Regler: Bauch flacher, Po, Schultern gerade,
+               Hals länger, Größer (streckt die Person von den Füßen aus).
+  Personen     Sind mehrere Gesichter im Bild, steht oben "Wen bearbeiten?":
+               Person links / rechts antippen. Gilt für Looks, Haut und Formen.
+  Schräger Kopf  Auch ein stark geneigter oder liegender Kopf wird gefunden, und die
+               Regler wirken entlang des Gesichts statt waagerecht.
+
+
+4c. Neu in Version 8 (Paket C)
+-----------------------------
+  Meine Looks  Unter den Looks: Namen eintippen, "Aktuellen Look speichern". Der Look
+               steht dann bei jedem Foto unter "Meine Looks". × löscht ihn.
+  Weiter-      Lumea merkt sich die letzten 3 Fotos mit allen Änderungen. Auf der
+  bearbeiten   Startseite unter "Weiterbearbeiten" antippen. Rückgängig-Schritte von
+               früher gibt es danach nicht mehr.
+  Farbberatung KI-Studio → "Farbberatung" (oder Assistent: "welche Farben stehen
+               mir"). Zeigt Unterton, Farbtyp, passende Kleidung, Lippenstift und
+               Haarfarbe. Antippen probiert die Farbe gleich an dir aus.
+               Am besten ein Foto bei Tageslicht ohne Filter nehmen.
+  Video        Sichern → "Vorher-Nachher-Video (Reel, 9:16)": 6 Sekunden mit Wisch-
+               Übergang, fertig für Instagram, TikTok und WhatsApp.
+  Große Fotos  Auf Handys mit wenig Speicher bringt Lumea sehr große Fotos automatisch
+               auf eine sichere Größe, statt abzustürzen, und sagt das kurz an.
+
+
+4d. Neu in Version 8 (Paket D)
+-----------------------------
+  Unscharf     Licht > "Unscharf retten". Lumea misst selbst, wie unscharf das Foto
+  retten       ist, und schärft nach (ca. 1-5 Sekunden). "Stärke" regelt wie viel.
+               Hilft bei leichter Unschärfe und leichtem Verwackeln. Stark unscharfe
+               Fotos: "Mit Gemini retten" und dort "Ungefiltert" teilen.
+  Bild         Licht > "Bild erweitern". Format wählen (4:5, 9:16, 1:1, 16:9 oder
+  erweitern    "Rundum"), dann "Erweitern". Dauert 20-60 Sekunden. Klappt gut bei
+               Himmel, Meer, Sand, Wand. Was am Rand angeschnitten ist (Ärmel, Möbel),
+               wird manchmal komisch weitergemalt. Mehr als ca. 45 % mehr Fläche geht
+               nur über Gemini.
+  Personen     Haut > "Personen entfernen", dann auf die Person tippen, die weg soll.
+  entfernen    Die Hauptperson bleibt. Wer die Hauptperson berührt, sehr klein ist
+               oder einen Schatten wirft: Reste mit "Heilen" wegtupfen.
+  Neue Frisur  Haare > "Neue Frisur (Gemini)". Wunsch eintippen, Freigeben, in Gemini
+               einfügen. Bei Pony besser "Ungefiltert" teilen.
 
 4. Neu in Version 7
 -------------------
