@@ -822,3 +822,25 @@ async function bgtFind(text){const L=await bgtList();if(!L.length)return null;co
       const msg={de:'Erledigt: Hintergrund „'+r.name+'“ (deine Vorlage). Mit dem Finger verschieben, Größe unten anpassen.',ro:'Gata: fundal „'+r.name+'” (șablonul tău). Mută cu degetul, mărimea jos.',it:'Fatto: sfondo „'+r.name+'” (il tuo modello). Sposta con il dito, dimensione sotto.'}[asLang()]||'';
       const rest=other.trim()?await _run(other):[];return [ok?msg:'Die Vorlage „'+r.name+'“ ließ sich nicht einsetzen.'].concat(rest.filter(x=>x!==asT('none')))}}catch(e){console.warn(e)}
   return _run(text)}}
+
+/* =========================================================
+   Foto wählen auf Android: Auswahl zwischen Galerie (mit Alben) und Ordnern/Dateien
+   Hintergrund: accept="image/*" öffnet auf neueren Android-Handys die schlanke Foto-Auswahl.
+   Leeres accept öffnet den System-Dateiauswähler mit Ordnern und der Samsung-Galerie-App samt Alben.
+   ========================================================= */
+const M7_ANDROID=/Android/i.test(navigator.userAgent)||/[?&]android=1/.test(location.search);
+{const _click=HTMLInputElement.prototype.click;
+ HTMLInputElement.prototype.click=function(){const el=this;
+  if(!M7_ANDROID||el.type!=='file'||!/image/.test(el.accept||'')||el._m7direct)return _click.call(el);
+  const L={de:['Foto wählen','Woher soll das Bild kommen?','Galerie &amp; Alben','Oben auf <b>„Alben“</b> tippen, um ein Album zu öffnen.','Ordner &amp; Dateien (alle Alben)','Falls oben kein „Alben“ steht: hier links oben auf <b>☰</b> tippen und <b>„Galerie“</b> wählen. Dort sind alle Alben wie in der Galerie-App.','Abbrechen'],
+   ro:['Alege poza','De unde vine poza?','Galerie și albume','Sus apasă pe <b>„Albume”</b> ca să deschizi un album.','Foldere și fișiere (toate albumele)','Dacă sus nu scrie „Albume”: apasă aici stânga sus pe <b>☰</b> și alege <b>„Galerie”</b>. Acolo sunt toate albumele ca în aplicația Galerie.','Anulează'],
+   it:['Scegli foto','Da dove prendi la foto?','Galleria e album','In alto tocca <b>„Album”</b> per aprire un album.','Cartelle e file (tutti gli album)','Se in alto non c’è „Album”: qui tocca in alto a sinistra <b>☰</b> e scegli <b>„Galleria”</b>. Lì trovi tutti gli album come nell’app Galleria.','Annulla']}[(typeof LANG!=='undefined'&&LANG)||'de']||[];
+  const s=sheet(`<h2>${L[0]}</h2><p class="note">${L[1]}</p>
+   <button class="btn pri m7g" style="width:100%;justify-content:flex-start;padding:14px">🖼️&nbsp; ${L[2]}</button>
+   <p class="note" style="margin:-2px 4px 6px">${L[3]}</p>
+   <button class="btn m7f" style="width:100%;justify-content:flex-start;padding:14px">📁&nbsp; ${L[4]}</button>
+   <p class="note" style="margin:-2px 4px 6px">${L[5]}</p>
+   <div class="btns"><button class="btn" data-close>${L[6]}</button></div>`);
+  s.querySelector('.m7g').onclick=()=>{s.remove();_click.call(el)};
+  s.querySelector('.m7f').onclick=()=>{s.remove();const a=el.accept;el.accept='';_click.call(el);setTimeout(()=>{el.accept=a},500)}}}
+// Wer eine Nicht-Bild-Datei aus „Ordner & Dateien“ wählt, bekommt eine klare Meldung (loadImageFile/pvImg melden bereits Fehler).

@@ -116,3 +116,9 @@ EIGENE HINTERGRUND-VORLAGEN
 - Assistent: „Hintergrund mein Restaurant“ (auch „fundal …“, „sfondo …“) nimmt die Vorlage mit diesem Namen.
 - Vorlagen bleiben nur auf diesem Handy gespeichert (nicht im Internet). Sie überstehen App-Updates.
   Weg sind sie nur, wenn die Browser-Daten der Seite gelöscht werden oder die App deinstalliert wird.
+
+FOTO AUS EINEM ALBUM WÄHLEN (Android/Samsung)
+- Beim Tippen auf „Foto wählen“ fragt die App: „Galerie & Alben“ oder „Ordner & Dateien (alle Alben)“.
+- Galerie & Alben: die Foto-Auswahl des Handys. Oben gibt es meist den Reiter „Alben“.
+- Ordner & Dateien: der Datei-Auswähler von Android. Evtl. kommt zuerst eine Liste (Kamera, Dateien …) -> „Dateien“.
+  Dann links oben ☰ -> „Galerie“: dort sind alle Alben wie in der Samsung-Galerie.
