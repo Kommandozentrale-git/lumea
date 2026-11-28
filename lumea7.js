@@ -775,3 +775,50 @@ function asAskChips(opts){setTimeout(()=>{const log=document.querySelector('.asl
   let cname='';if(col){for(const k in AS_COL)if(AS_COL[k]===col&&t.includes(' '+k)){cname=k;break}}
   if(I.includes('?color')&&cname){asAskChips(['lips','hair','nails','dress'].map(k=>A.parts[k]+' '+cname));return [A.col]}
   asAskChips(['lips','hair','nails','dress','bg','bright','beauty'].map(k=>A.parts[k]));return [A.gen]}}
+
+/* =========================================================
+   Eigene Hintergrund-Vorlagen: bleiben auf dem Gerät (IndexedDB), überstehen Updates
+   ========================================================= */
+const BGT={db:null,list:null};
+function bgtDB(){if(BGT.db)return BGT.db;BGT.db=new Promise((res,rej)=>{const r=indexedDB.open('lumea-vorlagen',1);r.onupgradeneeded=()=>r.result.createObjectStore('bg',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});return BGT.db}
+async function bgtTx(mode,fn){const db=await bgtDB();return new Promise((res,rej)=>{const tx=db.transaction('bg',mode);const st=tx.objectStore('bg');const out=fn(st);tx.oncomplete=()=>res(out&&out.result!==undefined?out.result:out);tx.onerror=()=>rej(tx.error)})}
+async function bgtList(){if(BGT.list)return BGT.list;try{const all=await bgtTx('readonly',st=>st.getAll());BGT.list=(all||[]).sort((a,b)=>a.id-b.id)}catch(e){console.warn(e);BGT.list=[]}return BGT.list}
+async function bgtAdd(canvas,name){const blob=await pvBlob(canvas,'image/jpeg',.92);const k=160/Math.max(canvas.width,canvas.height);const t=mk(Math.round(canvas.width*k),Math.round(canvas.height*k));const g=cx(t);g.imageSmoothingQuality='high';g.drawImage(canvas,0,0,t.width,t.height);
+  const rec={id:Date.now(),name:name||'Vorlage',blob,thumb:t.toDataURL('image/jpeg',.8)};await bgtTx('readwrite',st=>st.put(rec));BGT.list=null;try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}return rec}
+async function bgtRename(id,name){const L=await bgtList();const r=L.find(x=>x.id===id);if(!r)return;r.name=name;await bgtTx('readwrite',st=>st.put(r));BGT.list=null}
+async function bgtDel(id){await bgtTx('readwrite',st=>st.delete(id));BGT.list=null}
+async function bgtCanvas(rec){const im=await pvImg(rec.blob);const m=SET.res,sc=Math.min(1,m/Math.max(im.width,im.height));const c=mk(im.width*sc,im.height*sc);const g=cx(c);g.imageSmoothingQuality='high';g.drawImage(im,0,0,c.width,c.height);return c}
+async function bgtUse(rec){const c=await bgtCanvas(rec);const P=L6.place;
+  if(P&&P.v7&&P.bg.width===S.W&&P.bg.height===S.H){snapshot();P.bg=c;P.bgSigma=noiseSigma(pxOf(c),c.width,c.height);S.photo=mk(c.width,c.height);S.W=c.width;S.H=c.height;S.orig=copyCanvas(c);S.geoVer++;placeRender(true);touch();fitView();refreshPanel();return true}
+  const ok=await placeStart(c);refreshPanel();return ok}
+function bgtNameSheet(title,val,ok){const s=sheet(`<h2>${esc(title)}</h2><input class="bgtname" type="text" maxlength="40" style="width:100%;font-size:16px;padding:12px;border-radius:12px;border:1px solid var(--stroke);background:rgba(255,255,255,.06);color:inherit"><div class="btns"><button class="btn pri bgtok">Speichern</button><button class="btn" data-close>Abbrechen</button></div>`);
+  const i=s.querySelector('.bgtname');i.value=val||'';setTimeout(()=>{i.focus();i.select()},150);const go=()=>{const v=i.value.trim();if(!v){i.focus();return}s.remove();ok(v)};s.querySelector('.bgtok').onclick=go;i.addEventListener('keydown',e=>{if(e.key==='Enter')go()});return s}
+function bgtEditSheet(rec){const s=sheet(`<h2>${esc(rec.name)}</h2><img src="${rec.thumb}" style="max-height:160px;border-radius:12px;align-self:center"><div class="btns"><button class="btn bgtren">Umbenennen</button><button class="btn bgtdel">Löschen</button><button class="btn" data-close>Fertig</button></div><div class="bgtconf"></div>`);
+  s.querySelector('.bgtren').onclick=()=>{s.remove();bgtNameSheet('Vorlage umbenennen',rec.name,async v=>{await bgtRename(rec.id,v);toast('Umbenannt in „'+v+'“');refreshPanel()})};
+  s.querySelector('.bgtdel').onclick=()=>{const c=s.querySelector('.bgtconf');c.innerHTML='';c.append(note('Vorlage „'+rec.name+'“ wirklich löschen? Das lässt sich nicht rückgängig machen.'),h('div',{class:'btns'},btn('Ja, löschen',async()=>{await bgtDel(rec.id);s.remove();toast('Vorlage gelöscht');refreshPanel()},true),btn('Nein',()=>{c.innerHTML=''})))}}
+const _bgtIn=h('input',{type:'file',accept:'image/*',hidden:''});document.body.appendChild(_bgtIn);
+_bgtIn.addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(!f)return;loadImageFile(f,im=>{const m=Math.max(SET.res,2048),sc=Math.min(1,m/Math.max(im.naturalWidth,im.naturalHeight));const c=mk(im.naturalWidth*sc,im.naturalHeight*sc);const g=cx(c);g.imageSmoothingQuality='high';g.drawImage(im,0,0,c.width,c.height);
+  bgtList().then(L=>bgtNameSheet('Name für die Vorlage','Vorlage '+(L.length+1),async v=>{await bgtAdd(c,v);toast('Vorlage „'+v+'“ gespeichert');refreshPanel()}))})});
+function bgtSection(){const box=h('div',{class:'bgtbox',style:'display:flex;flex-direction:column;gap:8px'});box.append(h('div',{class:'lbl2'},'Meine Vorlagen'));
+  const row=h('div',{class:'hs'});box.append(row);
+  bgtList().then(L=>{row.innerHTML='';
+    for(const r of L){const card=h('div',{class:'card sm txt',style:'position:relative;cursor:pointer'});const im=h('img',{src:r.thumb,alt:'',style:'width:100%;height:100%;object-fit:cover;border-radius:10px'});const th=h('div',{class:'th'},im);
+      const more=h('button',{class:'bgtmore','aria-label':'Vorlage bearbeiten',style:'position:absolute;top:4px;right:4px;width:30px;height:30px;border-radius:15px;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:18px;line-height:1'},'⋯');
+      more.onclick=ev=>{ev.stopPropagation();bgtEditSheet(r)};card.onclick=async()=>{busy(true,'Vorlage wird geladen…');try{await bgtUse(r)}finally{busy(false)}};card.append(th,h('span',{},r.name),more);row.append(card)}
+    if(!L.length)row.append(note('Noch keine eigenen Vorlagen. Speichere ein Foto, z. B. dein Lieblingsrestaurant, dann ist es hier immer mit einem Tipp da.'))});
+  const P=L6.place;const active=P&&P.v7&&P.bg.width===S.W&&P.bg.height===S.H;
+  box.append(h('div',{class:'btns'},btn('Foto als Vorlage speichern',()=>_bgtIn.click()),active?btn('Diesen Hintergrund merken',()=>bgtList().then(L=>bgtNameSheet('Name für die Vorlage','Vorlage '+(L.length+1),async v=>{await bgtAdd(P.bg,v);toast('Vorlage „'+v+'“ gespeichert');refreshPanel()}))):null));
+  return box}
+{const _bp=buildPlace;buildPlace=function(el){_bp(el);el.append(bgtSection())}}
+// Assistent: eigene Vorlagen per Name
+function bgtNorm(s){return ' '+String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/ß/g,'ss').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim()+' '}
+async function bgtFind(text){const L=await bgtList();if(!L.length)return null;const t=bgtNorm(text);let best=null,bs=0;
+  for(const r of L){const n=bgtNorm(r.name);const ws=n.trim().split(' ').filter(w=>w.length>=3&&!['mein','meine','meinen','mea','meu','mio','mia','vorlage','hintergrund','fundal','sfondo'].includes(w));
+    let sc=t.includes(n)?100:0;if(!sc&&ws.length){const hit=ws.filter(w=>t.includes(' '+w)).length;if(hit===ws.length)sc=10*hit}if(sc>bs){bs=sc;best=r}}return best}
+{const _run=asRun;asRun=async function(text){if(!S.photo)return _run(text);
+  try{const t=asNorm(text);const parts=t.split(AS_SPLIT);
+    for(const p of parts){const r=await bgtFind(p);if(!r)continue;const other=parts.filter(x=>x!==p).join(' , ');
+      busy(true,'Vorlage wird geladen…');let ok=false;try{ok=await bgtUse(r)}finally{busy(false)}
+      const msg={de:'Erledigt: Hintergrund „'+r.name+'“ (deine Vorlage). Mit dem Finger verschieben, Größe unten anpassen.',ro:'Gata: fundal „'+r.name+'” (șablonul tău). Mută cu degetul, mărimea jos.',it:'Fatto: sfondo „'+r.name+'” (il tuo modello). Sposta con il dito, dimensione sotto.'}[asLang()]||'';
+      const rest=other.trim()?await _run(other):[];return [ok?msg:'Die Vorlage „'+r.name+'“ ließ sich nicht einsetzen.'].concat(rest.filter(x=>x!==asT('none')))}}catch(e){console.warn(e)}
+  return _run(text)}}

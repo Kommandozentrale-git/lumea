@@ -106,3 +106,13 @@ Technik: Die Content-Security-Policy in index.html verbietet der App jede Verbin
 zu fremden Servern. KI-Modelle: MediaPipe (Apache 2.0), Robust Video Matting (GPL-3.0),
 BodyPix (Apache 2.0), MI-GAN (MIT), open-image-models Kennzeichen-Erkennung (MIT),
 ONNX Runtime Web (MIT).
+
+EIGENE HINTERGRUND-VORLAGEN
+- Werkzeug „In eigenes Foto“ öffnen (unten Hintergrund). Unter „Meine Vorlagen“:
+  „Foto als Vorlage speichern“ -> Bild aus der Galerie wählen -> Namen eingeben (z. B. „Mein Restaurant“) -> Speichern.
+- Ein Tipp auf die Vorlage setzt dich hinein. Läuft schon ein Hintergrund, wird nur das Bild getauscht.
+- „Diesen Hintergrund merken“ speichert das gerade benutzte Hintergrundbild als Vorlage.
+- „⋯“ auf der Vorlage: umbenennen oder löschen (mit Rückfrage).
+- Assistent: „Hintergrund mein Restaurant“ (auch „fundal …“, „sfondo …“) nimmt die Vorlage mit diesem Namen.
+- Vorlagen bleiben nur auf diesem Handy gespeichert (nicht im Internet). Sie überstehen App-Updates.
+  Weg sind sie nur, wenn die Browser-Daten der Seite gelöscht werden oder die App deinstalliert wird.
