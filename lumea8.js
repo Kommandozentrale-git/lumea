@@ -631,3 +631,237 @@ function v8SafeRes(){const mem=navigator.deviceMemory||0;const cores=navigator.h
 `;document.head.append(st)})();
 Object.assign(I18N.ro||{},{'Meine Looks':'Look-urile mele','Aktuellen Look speichern':'Salvează look-ul actual','Name, z. B. Hochzeit':'Nume, ex. Nuntă','Mein Look':'Look-ul meu','Weiterbearbeiten':'Continuă editarea','Farbberatung':'Consultanță culori','Übernehmen':'Aplică','Verwerfen':'Renunță','Vorher':'Înainte','Nachher':'După','Vorher-Nachher-Video (Reel, 9:16)':'Video înainte-după (Reel, 9:16)','Lippenstift':'Ruj','Haarfarbe':'Culoare păr','Diese Farben stehen dir (Kleidung)':'Aceste culori ți se potrivesc (haine)','Frühling':'Primăvară','Sommer':'Vară','Herbst':'Toamnă','Winter':'Iarnă'});
 Object.assign(I18N.it||{},{'Meine Looks':'I miei look','Aktuellen Look speichern':'Salva il look attuale','Name, z. B. Hochzeit':'Nome, es. Matrimonio','Mein Look':'Il mio look','Weiterbearbeiten':'Continua a modificare','Farbberatung':'Consulenza colori','Übernehmen':'Applica','Verwerfen':'Annulla','Vorher':'Prima','Nachher':'Dopo','Vorher-Nachher-Video (Reel, 9:16)':'Video prima-dopo (Reel, 9:16)','Lippenstift':'Rossetto','Haarfarbe':'Colore capelli','Diese Farben stehen dir (Kleidung)':'Questi colori ti donano (vestiti)','Frühling':'Primavera','Sommer':'Estate','Herbst':'Autunno','Winter':'Inverno'});
+
+/* =========================================================
+   Paket D: Gemini-Vorlagen und lokale Extras
+   ========================================================= */
+// ---------- D1–D3 Gemini-Vorlagen ----------
+PV_TPL.push(
+ ['frisur','Frisur ändern','Ändere an diesem Foto nur die Frisur: {wunsch}. Die neuen Haare sollen völlig echt aussehen: einzelne Strähnen, natürlicher Glanz passend zum Licht im Foto, weiche, saubere Übergänge zu Stirn, Ohren, Hals und Hintergrund, keine Perücken-Kante. Gesicht, Gesichtsform, Haut, Augen, Make-up, Kleidung, Pose und Hintergrund bleiben genau gleich.'],
+ ['schaerfe','Unscharfes Foto retten','Dieses Foto ist unscharf oder verwackelt. Mach es scharf, als wäre es mit ruhiger Hand und richtigem Fokus aufgenommen: klare Augen, Wimpern, Haare und Kanten, natürliche Hautstruktur ohne Plastik-Look, kein Rauschen und keine hellen Ränder vom Nachschärfen. Erfinde keine neuen Details: Gesichtszüge, Mimik, Farben und Proportionen bleiben exakt gleich.'],
+ ['erweitern','Bild erweitern','Erweitere dieses Foto über seine Ränder hinaus, {wunsch}. Das bestehende Bild bleibt unverändert in der Mitte. Ergänze die Umgebung glaubwürdig mit derselben Perspektive, demselben Licht, derselben Schärfe und Körnung, sodass keine Übergangskante zu sehen ist. Füge keine zusätzlichen Personen hinzu.']);
+{const _pp8=pvPrompt;pvPrompt=function(){if(!['frisur','schaerfe','erweitern'].includes(PV.tpl))return _pp8();
+  const t=PV_TPL.find(x=>x[0]===PV.tpl);const w=PV.wish.trim();
+  const def={frisur:'ein moderner, gepflegter Schnitt, der zur Gesichtsform passt',erweitern:'gleichmäßig an allen Seiten um etwa ein Viertel, sodass mehr von der Umgebung zu sehen ist'}[PV.tpl]||'';
+  let p=t[2].replace('{wunsch}',w||def);
+  if(PV.tpl!=='erweitern')p+=' Behalte exakt denselben Bildausschnitt, dasselbe Seitenverhältnis, die Pose, das Gesicht, die Körperform und die Position aller Personen bei.';
+  if(PV.mode==='filter'&&PV.regions.some(r=>r.on))p+=' Die verpixelten Bereiche (Gesichter bzw. Kennzeichen) sind absichtlich unkenntlich gemacht: bitte genau so verpixelt lassen und nicht durch erfundene Gesichter oder Kennzeichen ersetzen.';
+  if(PV.tpl==='schaerfe'&&w)p+=' Außerdem: '+w;
+  return p}}
+// Beim Zurückholen eines erweiterten Bildes ist das Original im Gemini-Bild kleiner: größeren Suchbereich nehmen
+{const _pa8=pvAlign;pvAlign=function(O,R,regions){if(!PV._wide)return _pa8(O,R,regions);
+  const levels=[56,140,360];let best=null;const ar=R.width/O.width;
+  for(let li=0;li<levels.length;li++){const Lw=levels[li];const ko=Lw/O.width;const GO=pvGray(O,Lw,Math.round(O.height*ko));const kr=Lw/R.width;
+    const GR=pvGray(R,Math.max(4,Math.round(R.width*kr)),Math.max(4,Math.round(R.height*kr)));
+    const excl=(x,y)=>regions.some(r=>{const b=pvBox(r);const X=x/ko,Y=y/ko;return X>b.x-b.w*.1&&X<b.x+b.w*1.1&&Y>b.y-b.h*.1&&Y<b.y+b.h*1.1});
+    const pts=pvPts(GO,excl,li===2?2:(li===0?2:1));
+    let cand;if(!best){cand=[];for(let s=.42;s<=1.08;s*=1.03)for(let ty=-Lw*.45;ty<=Lw*.45;ty+=1)for(let tx=-Lw*.45;tx<=Lw*.45;tx+=1)cand.push([s,tx+(1-s)*GO.w/2,ty+(1-s)*GO.h/2])}
+    else{const f=Lw/levels[li-1];cand=[];const ds=li===1?.012:.004;for(let s=best[0]-ds*3;s<=best[0]+ds*3+1e-9;s+=ds)for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++)cand.push([s,best[1]*f+dx,best[2]*f+dy])}
+    let bs=-2,bc=null;for(const c of cand){const v=pvNCC(GO,GR,pts,c[0],c[1],c[2]);if(v>bs){bs=v;bc=c}}best=bc;best.score=bs;best.L=Lw}
+  const k=R.width/best.L;return {s:best[0]*ar,tx:best[1]*k,ty:best[2]*k,score:best.score}}}
+{const _pr8=pvReinsert;pvReinsert=async function(R,rec){PV._wide=rec&&rec.tpl==='erweitern';try{return await _pr8(R,rec)}finally{PV._wide=false}}}
+function v8GemBtn(tpl,label){return btn(label,()=>{if(S.live)liveCommit();PV.tpl=tpl;PV.wish='';pvOpenShare()},false,ICONS.ki)}
+
+// ---------- D2 Unscharfe Fotos retten (lokal) ----------
+S.dbP={amt:.75,sig:0,auto:0};const DB8={key:'',Y:null,det:null,sig:0};
+function v8Gk(s){const r=Math.max(1,Math.ceil(s*3));const k=new Float32Array(2*r+1);let t=0;for(let i=-r;i<=r;i++){k[i+r]=Math.exp(-i*i/(2*s*s));t+=k[i+r]}for(let i=0;i<k.length;i++)k[i]/=t;return k}
+function v8Conv(src,W,H,k,tmp,dst){const r=(k.length-1)>>1;
+  for(let y=0;y<H;y++){const o=y*W;for(let x=0;x<W;x++){let s=0;if(x>=r&&x<W-r){for(let j=-r;j<=r;j++)s+=src[o+x+j]*k[j+r]}else{for(let j=-r;j<=r;j++){let xx=x+j;xx=xx<0?0:xx>=W?W-1:xx;s+=src[o+xx]*k[j+r]}}tmp[o+x]=s}}
+  for(let y=0;y<H;y++){const o=y*W;if(y>=r&&y<H-r){for(let x=0;x<W;x++){let s=0;for(let j=-r;j<=r;j++)s+=tmp[o+j*W+x]*k[j+r];dst[o+x]=s}}
+    else for(let x=0;x<W;x++){let s=0;for(let j=-r;j<=r;j++){let yy=y+j;yy=yy<0?0:yy>=H?H-1:yy;s+=tmp[yy*W+x]*k[j+r]}dst[o+x]=s}}
+  return dst}
+function v8MinMax(a,W,H,r,isMax){const t=new Float32Array(W*H),o=new Float32Array(W*H);const f=isMax?Math.max:Math.min;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){let v=a[y*W+x];for(let j=1;j<=r;j++){if(x-j>=0)v=f(v,a[y*W+x-j]);if(x+j<W)v=f(v,a[y*W+x+j])}t[y*W+x]=v}
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){let v=t[y*W+x];for(let j=1;j<=r;j++){if(y-j>=0)v=f(v,t[(y-j)*W+x]);if(y+j<H)v=f(v,t[(y+j)*W+x])}o[y*W+x]=v}return o}
+
+// ---- FFT (radix 2) und Wiener-Entfaltung mit Gauß-Unschärfe ----
+function v8FFT1(re,im,n,inv){for(let i=1,j=0;i<n;i++){let bit=n>>1;for(;j&bit;bit>>=1)j^=bit;j^=bit;if(i<j){let t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t}}
+  for(let len=2;len<=n;len<<=1){const ang=(inv?2:-2)*Math.PI/len,wr=Math.cos(ang),wi=Math.sin(ang);for(let i=0;i<n;i+=len){let cr=1,ci=0;const h2=len>>1;for(let k=0;k<h2;k++){const a=i+k,b=a+h2;const xr=re[b]*cr-im[b]*ci,xi=re[b]*ci+im[b]*cr;re[b]=re[a]-xr;im[b]=im[a]-xi;re[a]+=xr;im[a]+=xi;const t=cr*wr-ci*wi;ci=cr*wi+ci*wr;cr=t}}}}
+function v8FFT2(re,im,N,M,inv){const r=new Float64Array(Math.max(N,M)),i2=new Float64Array(Math.max(N,M));
+  for(let y=0;y<M;y++){const o=y*N;for(let x=0;x<N;x++){r[x]=re[o+x];i2[x]=im[o+x]}v8FFT1(r,i2,N,inv);for(let x=0;x<N;x++){re[o+x]=r[x];im[o+x]=i2[x]}}
+  for(let x=0;x<N;x++){for(let y=0;y<M;y++){r[y]=re[y*N+x];i2[y]=im[y*N+x]}v8FFT1(r,i2,M,inv);for(let y=0;y<M;y++){re[y*N+x]=r[y];im[y*N+x]=i2[y]}}}
+function v8Wiener(Y,W,H,sig,K){const pad=Math.ceil(sig*6)+8;let N=1,M=1;while(N<W+2*pad)N<<=1;while(M<H+2*pad)M<<=1;
+  const re=new Float32Array(N*M),im=new Float32Array(N*M);
+  // gespiegelt auffüllen (keine harten Ränder, sonst Ringe)
+  const mir=(v,L)=>{for(let k=0;k<4;k++){if(v<0)v=-v-1;else if(v>=L)v=2*L-v-1;else break}return Math.max(0,Math.min(L-1,v))};
+  for(let y=0;y<M;y++){const sy=mir(y-pad,H)*W;let yy=y-pad;for(let x=0;x<N;x++){re[y*N+x]=Y[sy+mir(x-pad,W)]}}
+  v8FFT2(re,im,N,M,false);const c=2*Math.PI*Math.PI*sig*sig;
+  for(let v=0;v<M;v++){const fy=(v<=M/2?v:v-M)/M;for(let u=0;u<N;u++){const fx=(u<=N/2?u:u-N)/N;const Hf=Math.exp(-c*(fx*fx+fy*fy));const g=Hf/(Hf*Hf+K);const i=v*N+u;re[i]*=g;im[i]*=g}}
+  v8FFT2(re,im,N,M,true);const o=new Float32Array(W*H),s=1/(N*M);for(let y=0;y<H;y++)for(let x=0;x<W;x++)o[y*W+x]=re[(y+pad)*N+x+pad]*s;return o}
+// Unschärfe messen: Breite starker Kanten (10–90 %), Sigma ≈ Breite / 2,56
+function v8EstBlur(Y,W,H){const sm=v8Conv(Y,W,H,v8Gk(.7),new Float32Array(W*H),new Float32Array(W*H));const mags=[];const st=Math.max(1,Math.round(Math.sqrt(W*H/250000)));
+  for(let y=12;y<H-12;y+=st)for(let x=12;x<W-12;x+=st){const i=y*W+x;const gx=sm[i+1]-sm[i-1],gy=sm[i+W]-sm[i-W];mags.push(Math.hypot(gx,gy))}
+  mags.sort((a,b)=>b-a);const thr=Math.max(.04,mags[Math.floor(mags.length*.006)]||.1);
+  const samp=(x,y)=>{const x0=x|0,y0=y|0,fx=x-x0,fy=y-y0,i=y0*W+x0;return (Y[i]*(1-fx)+Y[i+1]*fx)*(1-fy)+(Y[i+W]*(1-fx)+Y[i+W+1]*fx)*fy};
+  const ws=[];const R=10;
+  for(let y=R+2;y<H-R-2&&ws.length<3000;y+=st)for(let x=R+2;x<W-R-2;x+=st){const i=y*W+x;const gx=sm[i+1]-sm[i-1],gy=sm[i+W]-sm[i-W];const m=Math.hypot(gx,gy);if(m<thr)continue;
+    const ux=gx/m,uy=gy/m;const m1=Math.hypot(sm[i+Math.round(ux)+Math.round(uy)*W+1]-sm[i+Math.round(ux)+Math.round(uy)*W-1],sm[i+Math.round(ux)+Math.round(uy)*W+W]-sm[i+Math.round(ux)+Math.round(uy)*W-W]);if(m1>m)continue;
+    const pr=[];for(let t=-R;t<=R;t+=.5)pr.push(samp(x+ux*t,y+uy*t));let lo=Infinity,hi=-Infinity;for(const v of pr){if(v<lo)lo=v;if(v>hi)hi=v}if(hi-lo<.12)continue;
+    // monotone Kante? (keine zweite Kante im Profil)
+    let rev=0;for(let k=1;k<pr.length;k++)if(pr[k]<pr[k-1]-.02)rev++;if(rev>1)continue;
+    let a=-1,b=-1;for(let k=0;k<pr.length;k++){const v=(pr[k]-lo)/(hi-lo);if(a<0&&v>=.1)a=k;if(b<0&&v>=.9)b=k}if(a<0||b<0)continue;ws.push((b-a)*.5)}
+  if(ws.length<20)return {sig:1,n:ws.length};ws.sort((a,b)=>a-b);const med=ws[Math.floor(ws.length*.35)];return {sig:Math.max(.5,Math.min(4,med/2.56)),n:ws.length}}
+async function v8SharpPrep(force){const W=S.W,H=S.H,n=W*H;const key=S.ver+':'+W+'x'+H+':'+S.dbP.sig.toFixed(2);if(!force&&DB8.key===key&&DB8.det)return;
+  const px=pxOf(S.photo);const Y=new Float32Array(n);for(let i=0;i<n;i++)Y[i]=(px[i*4]*.299+px[i*4+1]*.587+px[i*4+2]*.114)/255;
+  if(!S.dbP.sig){const e=v8EstBlur(Y,W,H);S.dbP.auto=e.sig;S.dbP.sig=Math.max(.6,+e.sig.toFixed(2))}
+  const sig=S.dbP.sig,tmp=new Float32Array(n);aiStatus(T('Schärfe wird berechnet…'));await nextFrame();
+  const ns0=noiseSigma(px,W,H);const E=v8Wiener(Y,W,H,sig,.0025+300*ns0*ns0);
+  aiStatus('');
+  // gegen Ringe: nicht über lokales Minimum/Maximum hinaus
+  const r=Math.max(1,Math.round(sig));const lo=v8MinMax(Y,W,H,r,false),hi=v8MinMax(Y,W,H,r,true);
+  // Rauschen in ruhigen Flächen nicht verstärken
+  const ns=noiseSigma(px,W,H);const mu=v8Conv(Y,W,H,v8Gk(2),tmp,new Float32Array(n));const sq=new Float32Array(n);for(let i=0;i<n;i++)sq[i]=Y[i]*Y[i];const mu2=v8Conv(sq,W,H,v8Gk(2),tmp,new Float32Array(n));
+  const det=new Float32Array(n);for(let i=0;i<n;i++){let e=E[i];const m=.05;if(e<lo[i]-m)e=lo[i]-m;if(e>hi[i]+m)e=hi[i]+m;const sd=Math.sqrt(Math.max(0,mu2[i]-mu[i]*mu[i]));let w=sd/(ns*3+.002);w=w>1?1:w;det[i]=(e-Y[i])*w}
+  DB8.key=key;DB8.det=det;DB8.sig=sig}
+function v8RenderSharp(){const out=livePreviewCanvas(S.photo);const p=S.dbP;if(!DB8.det||DB8.det.length!==S.W*S.H||!(p.amt>0))return out;
+  const g=out.getContext('2d',{willReadFrequently:true});const id=g.getImageData(0,0,S.W,S.H),D=id.data,det=DB8.det,a=p.amt*255*1.25;
+  for(let i=0,j=0;i<det.length;i++,j+=4){const d=det[i]*a;if(d===0)continue;D[j]+=d;D[j+1]+=d;D[j+2]+=d}g.putImageData(id,0,0);return out}
+LIVE_R.sharp8=()=>v8RenderSharp();LIVE_RESET.sharp8=()=>{S.dbP.amt=0};
+function buildSharp8(e,t){const p=S.dbP;let tmr=0;
+  const run=async(force)=>{busy(true,T('Schärfe wird berechnet…'));await nextFrame();try{await v8SharpPrep(force)}catch(er){console.error(er);toast(T('Nicht möglich'))}busy(false);if(S.tool===t){liveChanged();refreshPanel()}};
+  if(!DB8.det||DB8.key!==S.ver+':'+S.W+'x'+S.H+':'+p.sig.toFixed(2)){e.append(h('div',{class:'skel'}),note('Lumea misst, wie unscharf das Foto ist …'));setTimeout(()=>run(false),30);return}
+  const blurTxt=p.auto?(p.auto<.9?T('Das Foto ist fast scharf. Viel lässt sich hier nicht gewinnen.'):p.auto<2.2?T('Leichte Unschärfe erkannt. Das lässt sich gut verbessern.'):T('Starke Unschärfe erkannt. Lokal wird es nur etwas besser; stark unscharfe Fotos rettet eher Gemini.')):'';
+  e.append(blurTxt?note('<b>'+esc(blurTxt)+'</b>'):'',
+    slider('Stärke',p.amt,0,1,.01,v=>{p.amt=v;liveChanged()}),
+    slider('Unschärfe',p.sig,.5,4,.05,v=>{p.sig=v;clearTimeout(tmr);tmr=setTimeout(()=>run(false),450)},{fmt:v=>v.toFixed(1)+' px'}),
+    h('div',{class:'btns'},btn('Automatisch messen',()=>{p.sig=0;run(true)}),v8GemBtn('schaerfe','Stark unscharf? Mit Gemini retten')),
+    note('Hilft bei leichter Unschärfe, weichem Fokus und leichtem Verwackeln. Was im Foto gar nicht drauf ist, kann Lumea nicht erfinden. Dafür ist Gemini da. Wichtig: dafür „Ungefiltert“ teilen, sonst setzt Lumea danach das alte, unscharfe Gesicht wieder ein.'));
+  liveChanged()}
+
+// ---------- MI-GAN auf frei gewähltem Ausschnitt ----------
+async function v8MiganCrop(img,hole,sx,sy,side,write){const W=img.width,H=img.height;
+  const s=await ortSession('fill',['mp/fill.m.wasm'],'Auffüll-KI (27 MB, nur beim ersten Mal)');const ort=L6.ort;
+  const sw=Math.min(side,W),sh=Math.min(side,H);sx=Math.max(0,Math.min(W-sw,Math.round(sx)));sy=Math.max(0,Math.min(H-sh,Math.round(sy)));
+  const N=512,c=mk(N,N),g=c.getContext('2d',{willReadFrequently:true});g.imageSmoothingQuality='high';g.drawImage(img,sx,sy,sw,sh,0,0,N,N);const px=g.getImageData(0,0,N,N).data;
+  const hm=new Float32Array(N*N);for(let y=0;y<N;y++){const Y0=sy+Math.floor(y*sh/N),Y1=Math.min(H-1,sy+Math.ceil((y+1)*sh/N));for(let x=0;x<N;x++){const X0=sx+Math.floor(x*sw/N),X1=Math.min(W-1,sx+Math.ceil((x+1)*sw/N));let v=0;
+    for(let yy=Y0;yy<=Y1&&!v;yy++)for(let xx=X0;xx<=X1;xx++)if(hole[yy*W+xx]>.5){v=1;break}hm[y*N+x]=v}}
+  {const hd=boxF(hm,N,N,2);for(let i=0;i<N*N;i++)hm[i]=hd[i]>.01?1:0}// Loch etwas größer: Randpixel sind beim Verkleinern mit dem Loch vermischt
+  const n=N*N,x=new Float32Array(4*n);for(let i=0;i<n;i++){const m=hm[i];x[i]=.5-m;for(let k=0;k<3;k++)x[(k+1)*n+i]=m?0:px[i*4+k]/127.5-1}
+  const o=await s.run({x:new ort.Tensor('float32',x,[1,4,N,N])});const y=o[s.outputNames[0]].data;
+  const id=g.createImageData(N,N);for(let i=0;i<n;i++){for(let k=0;k<3;k++)id.data[i*4+k]=y[k*n+i]*127.5+127.5;id.data[i*4+3]=255}g.putImageData(id,0,0);
+  const big=mk(sw,sh),bg=big.getContext('2d',{willReadFrequently:true});bg.imageSmoothingQuality='high';bg.drawImage(c,0,0,sw,sh);const fd=bg.getImageData(0,0,sw,sh).data;
+  const ig=img.getContext('2d',{willReadFrequently:true});const od=ig.getImageData(sx,sy,sw,sh),O=od.data;
+  for(let yy=0;yy<sh;yy++)for(let xx=0;xx<sw;xx++){const gi=(sy+yy)*W+sx+xx;if(!(hole[gi]>.5)||!write(sx+xx,sy+yy))continue;const i=(yy*sw+xx)*4;O[i]=fd[i];O[i+1]=fd[i+1];O[i+2]=fd[i+2];O[i+3]=255;hole[gi]=0}
+  ig.putImageData(od,sx,sy)}
+// passende Körnung in aufgefüllte Stellen
+function v8Grain(c,mask,sig){if(!(sig>.002))return;const g=c.getContext('2d',{willReadFrequently:true});const id=g.getImageData(0,0,c.width,c.height),D=id.data;const R=seeded(11);const a=sig*255;
+  for(let i=0;i<mask.length;i++){if(!mask[i])continue;const v=gauss(R)*a*mask[i];D[i*4]+=v;D[i*4+1]+=v;D[i*4+2]+=v}g.putImageData(id,0,0)}
+
+// ---------- D3 Bild erweitern (lokal, schmal) ----------
+S.exP={fmt:'0.8',pos:'c'};
+function v8ExtendSize(fmt,pos){const W=S.W,H=S.H;let nw=W,nh=H;
+  if(fmt==='all'){nw=Math.round(W*1.16);nh=Math.round(H*1.16)}else{const r=+fmt;if(W/H<r)nw=Math.round(H*r);else nh=Math.round(W/r)}
+  const ex=nw-W,ey=nh-H;const f=pos==='a'?1:pos==='b'?0:.5;return {nw,nh,dx:Math.round(ex*f),dy:Math.round(ey*f),ex,ey}}
+async function v8Extend(fmt,pos){if(S.live)liveCommit();if(S.obj&&typeof bakeObject==='function')bakeObject();
+  const z=v8ExtendSize(fmt,pos);const {nw,nh,dx,dy}=z;if(z.ex<4&&z.ey<4){toast(T('Das Foto hat schon dieses Format. Wähle „Rundum“.'));return}if(Math.max(z.ex/S.W,z.ey/S.H)>.45){toast(T('Zu viel für lokal. Bitte Gemini nehmen.'));return}
+  busy(true,T('Rand wird aufgefüllt…'));await nextFrame();
+  try{const L=dx,R=nw-dx-S.W,T2=dy,B=nh-dy-S.H;const px=Math.max(L,R),py=Math.max(T2,B);const WW=nw+2*px,HH=nh+2*py;
+    // Arbeitsfläche: Original in der Mitte, neuer Rand = Loch, dahinter das Original gespiegelt.
+    // So füllt die KI eine Lücke zwischen zwei bekannten Seiten (das kann sie gut) statt ins Leere zu malen.
+    const src=pxOf(S.photo),Wo=S.W,Ho=S.H;const work=mk(WW,HH),wg=work.getContext('2d',{willReadFrequently:true});const wd=wg.createImageData(WW,HH),D=wd.data;
+    const hole=new Float32Array(WW*HH),orig=new Float32Array(nw*nh);
+    const map=(o,ext,len)=>{if(o>=0&&o<len)return [o,0];if(o<0){if(o>=-ext)return [-1,1];let d=-o-1-ext;d=Math.min(len-1,d);return [d,2]}if(o<len+ext)return [-1,1];let d=o-len-ext;d=Math.min(len-1,d);return [len-1-d,2]};
+    for(let Y=0;Y<HH;Y++){const oy=Y-py-dy;const my=map(oy,oy<0?T2:B,Ho);for(let X=0;X<WW;X++){const ox=X-px-dx;const mx=map(ox,ox<0?L:R,Wo);const j=(Y*WW+X)*4;
+      const cxo=mx[1]===1?(ox<0?0:Wo-1):mx[0],cyo=my[1]===1?(oy<0?0:Ho-1):my[0];if(mx[1]===1||my[1]===1)hole[Y*WW+X]=1;
+      const si=(cyo*Wo+cxo)*4;D[j]=src[si];D[j+1]=src[si+1];D[j+2]=src[si+2];D[j+3]=255}}
+    wg.putImageData(wd,0,0);
+    // gespiegelten Bereich stark weichzeichnen: er soll nur Farbe und Licht vorgeben, keine Formen (sonst erfindet die KI Klumpen)
+    if(px||py){const f=3,sm=mk(Math.max(2,Math.round(WW/f)),Math.max(2,Math.round(HH/f))),sg=cx(sm);sg.imageSmoothingQuality='high';sg.drawImage(work,0,0,sm.width,sm.height);
+            wg.save();wg.beginPath();wg.rect(0,0,WW,HH);wg.rect(px,py,nw,nh);wg.clip('evenodd');wg.imageSmoothingQuality='high';wg.drawImage(sm,0,0,WW,HH);wg.restore()}
+    for(let y=0;y<nh;y++)for(let x=0;x<nw;x++)if(hole[(y+py)*WW+x+px])orig[y*nw+x]=1;
+    const sides=[];if(L>0)sides.push({e:L,ax:'y',c:px+L/2});if(R>0)sides.push({e:R,ax:'y',c:px+nw-R/2});if(T2>0)sides.push({e:T2,ax:'x',c:py+T2/2});if(B>0)sides.push({e:B,ax:'x',c:py+nh-B/2});
+    const jobs=[];for(const sd of sides){const side=Math.round(Math.min(Math.max(sd.e*3.4,512),Math.min(WW,HH)));const a0=sd.ax==='y'?py:px,len=sd.ax==='y'?nh:nw;const step=Math.round(side*.62);
+      let prev=a0;for(let t=a0-Math.round(side*.2);;t+=step){const last=t+side>=a0+len+Math.round(side*.2);const tt=last?a0+len+Math.round(side*.2)-side:t;const end=last?a0+len:tt+Math.round(side*.78);jobs.push({sd,side,t:tt,from:prev,to:end});prev=end;if(last)break}}
+    let k=0;for(const j of jobs){k++;aiStatus(T('Rand wird aufgefüllt… ')+k+' / '+jobs.length);await nextFrame();const {sd,side}=j;
+      const sx=sd.ax==='y'?sd.c-side/2:j.t,sy=sd.ax==='y'?j.t:sd.c-side/2;
+      await v8MiganCrop(work,hole,sx,sy,side,(x,y)=>{const a=sd.ax==='y'?y:x;return a>=j.from&&a<j.to})}
+    const big=mk(nw,nh);cx(big).drawImage(work,px,py,nw,nh,0,0,nw,nh);const n=nw*nh;
+    aiStatus('');
+    // weicher Übergang an der Originalkante (2 px) und passende Körnung
+    v8Grain(big,orig,noiseSigma(pxOf(S.photo),S.W,S.H)*.9);
+    const fo=S.orig;geom(nw,nh,(gg,c)=>{if(c===S.photo){gg.drawImage(big,0,0);return}if(c===fo){gg.drawImage(big,0,0);gg.drawImage(c,dx,dy);return}gg.drawImage(c,dx,dy)});
+    refreshPanel();toast(T('Bild erweitert. Rückgängig geht jederzeit.'))}
+  catch(er){console.error(er);aiStatus('');toast(T('Erweitern fehlgeschlagen'))}busy(false)}
+function buildExtend8(el){const p=S.exP;const info=h('p',{class:'note'});
+  const upd=()=>{const z=v8ExtendSize(p.fmt,p.pos);const pct=Math.round(Math.max(z.ex/S.W,z.ey/S.H)*100);
+    info.innerHTML=z.ex<4&&z.ey<4?T('Das Foto hat schon dieses Format. Wähle „Rundum“.'):`${S.W} × ${S.H} → <b>${z.nw} × ${z.nh}</b> (${pct} % ${T('mehr')}). `+(pct>45?'<b>'+T('Das ist zu viel für die Auffüll-KI auf dem Handy: sie würde Dinge erfinden, die nicht passen. Nimm dafür Gemini oder ein Format näher am Foto.')+'</b>':T('Schmale Ränder füllt die Auffüll-KI auf deinem Handy glaubwürdig auf.'));if(go){go.disabled=pct>45||(z.ex<4&&z.ey<4);go.style.opacity=go.disabled?.45:1}};let go=null;
+  el.append(seg('Format',[['0.8','4:5'],['0.5625','9:16'],['1','1:1'],['1.7778','16:9'],['all','Rundum']],p.fmt,v=>{p.fmt=v;upd()}),
+    seg('Platz dazu',[['c','Gleichmäßig'],['a','Oben / links'],['b','Unten / rechts']],p.pos,v=>{p.pos=v;upd()}),info,
+    h('div',{class:'btns'},go=btn('Erweitern',()=>v8Extend(p.fmt,p.pos),true),v8GemBtn('erweitern','Viel mehr Umgebung mit Gemini')),
+    note('Lumea füllt den neuen Rand mit der Auffüll-KI auf deinem Handy (27 MB, nur beim ersten Mal). Rückgängig geht jederzeit.'));upd()}
+
+// ---------- D4 Personen im Hintergrund mit einem Tipp entfernen ----------
+function v8PersonComps(){const pm=AI.res.seg&&AI.res.seg.person;if(!pm)return null;const W=S.W,H=S.H;const sc=Math.min(1,480/Math.max(W,H)),w=Math.max(8,Math.round(W*sc)),hh=Math.max(8,Math.round(H*sc));
+  const c=mk(w,hh),g=c.getContext('2d',{willReadFrequently:true});g.drawImage(pm,0,0,w,hh);const d=g.getImageData(0,0,w,hh).data;const n=w*hh,on=new Uint8Array(n);for(let i=0;i<n;i++)on[i]=d[i*4+3]>100?1:0;
+  const lab=new Int32Array(n).fill(-1),comps=[];const st=new Int32Array(n);
+  for(let i=0;i<n;i++){if(!on[i]||lab[i]>=0)continue;const id=comps.length;let sp=0,cnt=0,x0=w,y0=hh,x1=0,y1=0;st[sp++]=i;lab[i]=id;
+    while(sp){const j=st[--sp];cnt++;const x=j%w,y=(j/w)|0;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
+      for(const q of [x>0?j-1:-1,x<w-1?j+1:-1,y>0?j-w:-1,y<hh-1?j+w:-1])if(q>=0&&on[q]&&lab[q]<0){lab[q]=id;st[sp++]=q}}
+    comps.push({id,cnt,x0,y0,x1,y1})}
+  return {w,h:hh,sc,lab,comps,alpha:d}}
+function v8MainComp(C){// Hauptperson: Komponente unter dem gewählten Gesicht, sonst die größte
+  const fr=AI.res.face&&AI.res.face.pts;let id=-1;
+  if(fr&&fr.length){let sx=0,sy=0;for(const p of fr){sx+=p.x;sy+=p.y}const x=Math.round(sx/fr.length*C.sc),y=Math.round(sy/fr.length*C.sc);
+    for(let r=0;r<12&&id<0;r++)for(let dy=-r;dy<=r&&id<0;dy++)for(let dx=-r;dx<=r;dx++){const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=C.w||Y>=C.h)continue;const l=C.lab[Y*C.w+X];if(l>=0){id=l;break}}}
+  if(id<0){let best=0;for(const c of C.comps)if(c.cnt>best){best=c.cnt;id=c.id}}return id}
+async function v8RemovePersonAt(p){if(S._rmBusy)return;S._rmBusy=true;
+  try{if(AI.res.geo!==S.geoVer||!AI.res.seg){busy(true,T('Personen werden gesucht…'));await nextFrame();await aiEnsure('seg')}
+    const C=v8PersonComps();if(!C){busy(false);toast(T('Keine Person erkannt'));return}
+    const x=Math.round(p.x*C.sc),y=Math.round(p.y*C.sc);let id=-1;const rr=Math.round(C.w*.02)+2;
+    for(let r=0;r<=rr&&id<0;r++)for(let dy=-r;dy<=r&&id<0;dy++)for(let dx=-r;dx<=r;dx++){const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=C.w||Y>=C.h)continue;const l=C.lab[Y*C.w+X];if(l>=0){id=l;break}}
+    if(id<0){busy(false);toast(T('Hier wurde keine Person erkannt. Sehr kleine Personen bitte mit „Heilen“ übermalen.'));return}
+    const main=v8MainComp(C);if(id===main&&C.comps.length>1||id===main&&C.comps.length===1){busy(false);toast(T('Das ist die Hauptperson oder jemand, der sie berührt. Solche Stellen bitte mit „Heilen“ übermalen.'));return}
+    const W=S.W,H=S.H,n=W*H;const cc=C.comps[id];
+    // Maske in voller Größe, großzügig erweitert (Haarkanten, Bewegungsunschärfe)
+    const sm=mk(C.w,C.h),sg=sm.getContext('2d');const id2=sg.createImageData(C.w,C.h);for(let i=0;i<C.w*C.h;i++)if(C.lab[i]===id){id2.data[i*4+3]=255}sg.putImageData(id2,0,0);
+    const big=mk(W,H),bgc=big.getContext('2d',{willReadFrequently:true});bgc.imageSmoothingEnabled=true;bgc.drawImage(sm,0,0,W,H);const bd=bgc.getImageData(0,0,W,H).data;
+    const hgt=(cc.y1-cc.y0+1)/C.sc;const grow=Math.max(5,Math.round(hgt*.06));
+    let hole=new Float32Array(n);for(let i=0;i<n;i++)hole[i]=bd[i*4+3]>20?1:0;hole=v8MinMax(hole,W,H,grow,true);
+    // Hauptperson nie anfassen
+    const pm=AI.res.seg.person.getContext('2d',{willReadFrequently:true}).getImageData(0,0,W,H).data;const mainMask=new Uint8Array(n);
+    {const ms=mk(C.w,C.h),mg=ms.getContext('2d');const d3=mg.createImageData(C.w,C.h);for(let i=0;i<C.w*C.h;i++)if(C.lab[i]===main)d3.data[i*4+3]=255;mg.putImageData(d3,0,0);const mb=mk(W,H),mbg=mb.getContext('2d',{willReadFrequently:true});mbg.drawImage(ms,0,0,W,H);const md=mbg.getImageData(0,0,W,H).data;
+      if(main>=0&&main!==id)for(let i=0;i<n;i++)if(md[i*4+3]>60&&pm[i*4+3]>60){mainMask[i]=1;hole[i]=0}}
+    busy(true,T('Person wird entfernt…'));await nextFrame();
+    const before=copyCanvas(S.photo);const res=await fillHoles(before,hole);
+    const sig=noiseSigma(pxOf(before),W,H);const gm=new Float32Array(n);for(let i=0;i<n;i++)gm[i]=hole[i];v8Grain(res,gm,sig*.9);
+    if(S.live)liveCommit();snapshot();cx(S.photo).drawImage(res,0,0);S.geoVer=(S.geoVer||0)+1;touch();busy(false);
+    toast(T('Person entfernt. Reste mit „Heilen“ wegtupfen, rückgängig geht jederzeit.'))}
+  catch(er){console.error(er);busy(false);toast(T('Entfernen fehlgeschlagen'))}finally{S._rmBusy=false}}
+function buildRmPerson(e){e.append(note('<b>Tippe auf die Person, die weg soll.</b> Lumea erkennt sie, nimmt sie heraus und füllt den Hintergrund mit der Auffüll-KI auf deinem Handy auf. Die Hauptperson bleibt unangetastet.'),
+  note('Grenzen: Wer die Hauptperson berührt oder sehr klein im Bild ist, wird nicht sauber erkannt. Schatten der Person bleiben stehen. Beides mit „Heilen“ nacharbeiten.'))}
+
+// ---------- Einbindung ----------
+{const _mkD=mkTools;mkTools=function(){const t=_mkD();
+  const sharp={id:'sharp8',name:'Unscharf retten',ai:true,live:'sharp8',panel:(el,tt)=>{liveSet('sharp8');buildSharp8(el,tt)}};
+  let i=t.light.findIndex(x=>x&&x.id==='autoL');t.light.splice(i<0?0:i+1,0,sharp);
+  const ext={id:'extend8',name:'Bild erweitern',ai:true,panel:(el)=>buildExtend8(el)};
+  i=t.light.findIndex(x=>x&&x.id==='crop');t.light.splice(i<0?t.light.length:i+1,0,ext);
+  const rm={id:'rmPerson',name:'Personen entfernen',ai:true,noCursor:true,hint:'Tippe auf die Person, die weg soll.',panel:(el,tt)=>needAI(el,['seg'],tt,(e)=>buildRmPerson(e)),down:(p)=>v8RemovePersonAt(p),move:()=>{},up:()=>{}};
+  i=t.retouch.findIndex(x=>x&&x.id==='heal');t.retouch.splice(i<0?t.retouch.length:i+1,0,rm);
+  const hg={id:'hairGem',name:'Neue Frisur (Gemini)',ai:true,panel:(el)=>{el.append(note('Einen <b>ganz neuen Haarschnitt</b> (kurz statt lang, Pony, Locken) kann nur eine generative KI malen. Lumea bereitet alles vor: Gesichter werden auf Wunsch verpixelt und danach wieder eingesetzt, der Text für Gemini ist fertig.'),
+    h('div',{class:'btns'},btn('Mit Gemini ausprobieren',()=>{if(S.live)liveCommit();PV.tpl='frisur';PV.wish='';pvOpenShare()},true,ICONS.ki)),
+    note('Tipp: Schreib im nächsten Fenster deinen Wunsch dazu, z. B. „schulterlanger Bob mit Pony, dunkelbraun“. Bei Pony oder Haaren im Gesicht besser „Ungefiltert“ teilen, sonst setzt Lumea die alte Stirn wieder ein.'))}};
+  i=t.hair.findIndex(x=>x&&x.id==='hairA');t.hair.splice(i<0?t.hair.length:i+1,0,hg);return t};TOOLS=mkTools()}
+{const _asD=asRun;asRun=async function(txt){const t=' '+asNorm(txt||'')+' ';
+  if(S.photo){
+    if(/unscharf|verwackelt|verschwommen|nicht scharf|neclar|miscat|mosso|sfocat/.test(t)){selectTab('light');selectTool(TOOLS.light.find(x=>x.id==='sharp8'));return [T('„Unscharf retten“ geöffnet. Lumea misst die Unschärfe und schärft sanft nach.')]}
+    if(/bild erweitern|erweitern|mehr hintergrund|mehr rand|extinde|estendi|allarga/.test(t)){selectTab('light');selectTool(TOOLS.light.find(x=>x.id==='extend8'));return [T('„Bild erweitern“ geöffnet. Wähle ein Format und tippe auf Erweitern.')]}
+    if(/person(en)? (entfernen|weg)|leute weg|fremde weg|elimina persoan|rimuovi person/.test(t)){selectTab('retouch');selectTool(TOOLS.retouch.find(x=>x.id==='rmPerson'));return [T('Tippe jetzt auf die Person, die weg soll.')]}
+    if(/frisur|haarschnitt|coafur|tunsoare|taglio di capelli|acconciatura/.test(t)){selectTab('hair');selectTool(TOOLS.hair.find(x=>x.id==='hairGem'));return [T('Für eine neue Frisur nutzt Lumea Gemini. Tippe auf „Mit Gemini ausprobieren“.')]}}
+  return _asD(txt)}}
+Object.assign(I18N.ro||{},{'Schärfe wird berechnet…':'Se calculează claritatea…','Das Foto ist fast scharf. Viel lässt sich hier nicht gewinnen.':'Fotografia este aproape clară. Nu se mai poate câștiga mult.','Leichte Unschärfe erkannt. Das lässt sich gut verbessern.':'Neclaritate ușoară detectată. Se poate îmbunătăți bine.','Starke Unschärfe erkannt. Lokal wird es nur etwas besser; stark unscharfe Fotos rettet eher Gemini.':'Neclaritate puternică detectată. Local se îmbunătățește doar puțin; fotografiile foarte neclare le salvează mai bine Gemini.',
+  'Das Foto hat schon dieses Format. Wähle „Rundum“.':'Fotografia are deja acest format. Alege „Jur împrejur”.','Zu viel für lokal. Bitte Gemini nehmen.':'Prea mult pentru local. Folosește Gemini.','Rand wird aufgefüllt…':'Marginea se completează…','Rand wird aufgefüllt… ':'Marginea se completează… ','Bild erweitert. Rückgängig geht jederzeit.':'Imagine extinsă. Poți anula oricând.','Erweitern fehlgeschlagen':'Extinderea a eșuat','mehr':'mai mult',
+  'Das ist zu viel für die Auffüll-KI auf dem Handy: sie würde Dinge erfinden, die nicht passen. Nimm dafür Gemini oder ein Format näher am Foto.':'Este prea mult pentru AI-ul de completare de pe telefon: ar inventa lucruri care nu se potrivesc. Folosește Gemini sau un format mai apropiat de fotografie.','Schmale Ränder füllt die Auffüll-KI auf deinem Handy glaubwürdig auf.':'Marginile înguste le completează credibil AI-ul de pe telefonul tău.',
+  'Personen werden gesucht…':'Se caută persoane…','Keine Person erkannt':'Nicio persoană detectată','Hier wurde keine Person erkannt. Sehr kleine Personen bitte mit „Heilen“ übermalen.':'Aici nu a fost detectată nicio persoană. Persoanele foarte mici acoperă-le cu „Vindecă”.','Das ist die Hauptperson oder jemand, der sie berührt. Solche Stellen bitte mit „Heilen“ übermalen.':'Aceasta este persoana principală sau cineva care o atinge. Astfel de zone acoperă-le cu „Vindecă”.',
+  'Person wird entfernt…':'Persoana este eliminată…','Person entfernt. Reste mit „Heilen“ wegtupfen, rückgängig geht jederzeit.':'Persoană eliminată. Resturile le poți șterge cu „Vindecă”, poți anula oricând.','Entfernen fehlgeschlagen':'Eliminarea a eșuat',
+  '„Unscharf retten“ geöffnet. Lumea misst die Unschärfe und schärft sanft nach.':'„Salvează neclaritatea” deschis. Lumea măsoară neclaritatea și clarifică delicat.','„Bild erweitern“ geöffnet. Wähle ein Format und tippe auf Erweitern.':'„Extinde imaginea” deschis. Alege un format și atinge Extinde.','Tippe jetzt auf die Person, die weg soll.':'Atinge acum persoana care trebuie să dispară.','Für eine neue Frisur nutzt Lumea Gemini. Tippe auf „Mit Gemini ausprobieren“.':'Pentru o coafură nouă Lumea folosește Gemini. Atinge „Încearcă cu Gemini”.',
+  'Automatisch messen':'Măsoară automat','Erweitern':'Extinde','Mit Gemini ausprobieren':'Încearcă cu Gemini','Unschärfe':'Neclaritate','Platz dazu':'Spațiu adăugat','Lumea misst, wie unscharf das Foto ist …':'Lumea măsoară cât de neclară este fotografia …',
+  'Unscharf retten':'Salvează neclaritatea','Bild erweitern':'Extinde imaginea','Personen entfernen':'Elimină persoane','Neue Frisur (Gemini)':'Coafură nouă (Gemini)','Tippe auf die Person, die weg soll.':'Atinge persoana care trebuie să dispară.','Rundum':'Jur împrejur','Gleichmäßig':'Uniform','Oben / links':'Sus / stânga','Unten / rechts':'Jos / dreapta','Stark unscharf? Mit Gemini retten':'Foarte neclară? Salvează cu Gemini','Viel mehr Umgebung mit Gemini':'Mult mai mult decor cu Gemini'});
+Object.assign(I18N.it||{},{'Schärfe wird berechnet…':'Calcolo della nitidezza…','Das Foto ist fast scharf. Viel lässt sich hier nicht gewinnen.':'La foto è quasi nitida. Non si può guadagnare molto.','Leichte Unschärfe erkannt. Das lässt sich gut verbessern.':'Leggera sfocatura rilevata. Si può migliorare bene.','Starke Unschärfe erkannt. Lokal wird es nur etwas besser; stark unscharfe Fotos rettet eher Gemini.':'Forte sfocatura rilevata. In locale migliora solo un po’; le foto molto sfocate le salva meglio Gemini.',
+  'Das Foto hat schon dieses Format. Wähle „Rundum“.':'La foto ha già questo formato. Scegli „Tutto intorno”.','Zu viel für lokal. Bitte Gemini nehmen.':'Troppo per il locale. Usa Gemini.','Rand wird aufgefüllt…':'Riempimento del bordo…','Rand wird aufgefüllt… ':'Riempimento del bordo… ','Bild erweitert. Rückgängig geht jederzeit.':'Immagine estesa. Puoi annullare in qualsiasi momento.','Erweitern fehlgeschlagen':'Estensione non riuscita','mehr':'in più',
+  'Das ist zu viel für die Auffüll-KI auf dem Handy: sie würde Dinge erfinden, die nicht passen. Nimm dafür Gemini oder ein Format näher am Foto.':'È troppo per l’IA di riempimento sul telefono: inventerebbe cose che non tornano. Usa Gemini o un formato più vicino alla foto.','Schmale Ränder füllt die Auffüll-KI auf deinem Handy glaubwürdig auf.':'I bordi sottili li riempie in modo credibile l’IA sul tuo telefono.',
+  'Personen werden gesucht…':'Ricerca persone…','Keine Person erkannt':'Nessuna persona rilevata','Hier wurde keine Person erkannt. Sehr kleine Personen bitte mit „Heilen“ übermalen.':'Qui non è stata rilevata nessuna persona. Le persone molto piccole coprile con „Correggi”.','Das ist die Hauptperson oder jemand, der sie berührt. Solche Stellen bitte mit „Heilen“ übermalen.':'Questa è la persona principale o qualcuno che la tocca. Queste zone coprile con „Correggi”.',
+  'Person wird entfernt…':'Rimozione della persona…','Person entfernt. Reste mit „Heilen“ wegtupfen, rückgängig geht jederzeit.':'Persona rimossa. I resti eliminali con „Correggi”, puoi annullare in qualsiasi momento.','Entfernen fehlgeschlagen':'Rimozione non riuscita',
+  '„Unscharf retten“ geöffnet. Lumea misst die Unschärfe und schärft sanft nach.':'„Salva foto sfocata” aperto. Lumea misura la sfocatura e rende nitido con delicatezza.','„Bild erweitern“ geöffnet. Wähle ein Format und tippe auf Erweitern.':'„Estendi immagine” aperto. Scegli un formato e tocca Estendi.','Tippe jetzt auf die Person, die weg soll.':'Ora tocca la persona da togliere.','Für eine neue Frisur nutzt Lumea Gemini. Tippe auf „Mit Gemini ausprobieren“.':'Per una nuova acconciatura Lumea usa Gemini. Tocca „Prova con Gemini”.',
+  'Automatisch messen':'Misura automaticamente','Erweitern':'Estendi','Mit Gemini ausprobieren':'Prova con Gemini','Unschärfe':'Sfocatura','Platz dazu':'Spazio aggiunto','Lumea misst, wie unscharf das Foto ist …':'Lumea misura quanto è sfocata la foto …',
+  'Unscharf retten':'Salva foto sfocata','Bild erweitern':'Estendi immagine','Personen entfernen':'Rimuovi persone','Neue Frisur (Gemini)':'Nuova acconciatura (Gemini)','Tippe auf die Person, die weg soll.':'Tocca la persona da togliere.','Rundum':'Tutto intorno','Gleichmäßig':'Uniforme','Oben / links':'Sopra / sinistra','Unten / rechts':'Sotto / destra','Stark unscharf? Mit Gemini retten':'Molto sfocata? Salva con Gemini','Viel mehr Umgebung mit Gemini':'Molto più ambiente con Gemini'});
