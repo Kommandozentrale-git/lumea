@@ -249,7 +249,8 @@ function v8Fill(rgb,hole,src,w,h,bx0,by0,bx1,by1){
   // Jeder Lückenpunkt schaut in 32 Richtungen, bis er echten Hintergrund trifft, und prüft, wie gleichmäßig der
   // Hintergrund in dieser Richtung weiterläuft. Die gleichmäßigste Richtung gewinnt: Läuft eine Fuge auf die Lücke zu,
   // ist das genau ihre Richtung – sie wird gerade fortgesetzt. Auf glatten Flächen ist jede Richtung gleich gut.
-  const ND=32,MAXL=Math.max(40,Math.min(160,Math.round(Math.max(bx1-bx0,by1-by0)*.5))),NS=7;
+  let cntH=0;for(let y=by0;y<by1;y++)for(let x=bx0;x<bx1;x++)if(hole[y*w+x])cntH++;
+  const ND=cntH>60000?12:cntH>25000?20:32,MAXL=Math.max(40,Math.min(160,Math.round(Math.max(bx1-bx0,by1-by0)*.5))),NS=7;
   const dx=new Float32Array(ND),dy=new Float32Array(ND);for(let k=0;k<ND;k++){dx[k]=Math.cos(k*Math.PI*2/ND);dy[k]=Math.sin(k*Math.PI*2/ND)}
   const list=[];for(let y=by0;y<by1;y++)for(let x=bx0;x<bx1;x++){const i=y*w+x;if(hole[i])list.push(i)}
   if(!list.length)return 0;const out=new Float32Array(list.length*3);
@@ -293,9 +294,20 @@ function v8Fill(rgb,hole,src,w,h,bx0,by0,bx1,by1){
   for(let pass=0;pass<40;pass++){let any=false;for(const i of list){if(!hole[i])continue;let r=0,g=0,b=0,n=0;for(const j of [i-1,i+1,i-w,i+w]){if(j>=0&&j<w*h&&!hole[j]&&(src[j]||out)){r+=rgb[j*3];g+=rgb[j*3+1];b+=rgb[j*3+2];n++}}
     if(n){rgb[i*3]=r/n;rgb[i*3+1]=g/n;rgb[i*3+2]=b/n;hole[i]=0}else any=true}if(!any)break}
   return 1}
-{const _warpOld=warpOps;
+{
 warpOps=function(d,w,h,ops,R,prot){
-  if(!prot||!prot.a)return _warpOld(d,w,h,ops,R,null);
+  if(!prot||!prot.a){ // ohne Schutz: alles gemeinsam verformen (auch neue Verformungsarten)
+    ops=ops.filter(op=>op&&op.r>2);if(!ops.length)return;
+    let x0=w,y0=h,x1=0,y1=0;for(const op of ops){const ry=op.ry||op.r;x0=Math.min(x0,Math.floor(op.x-R.x-op.r));y0=Math.min(y0,Math.floor(op.y-R.y-ry));x1=Math.max(x1,Math.ceil(op.x-R.x+op.r));y1=Math.max(y1,Math.ceil(op.y-R.y+ry))}
+    x0=Math.max(0,x0);y0=Math.max(0,y0);x1=Math.min(w,x1);y1=Math.min(h,y1);if(x1-x0<2||y1-y0<2)return;
+    const src=new Uint8ClampedArray(d);const L=ops.map(op=>({...op,cx:op.x-R.x,cy:op.y-R.y,rx:op.r,ry:op.ry||op.r})).reverse();
+    for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){let sx=x,sy=y,moved=false;
+      for(const op of L){const dx=sx-op.cx,dy=sy-op.cy,dd=(dx*dx)/(op.rx*op.rx)+(dy*dy)/(op.ry*op.ry);if(dd>=1)continue;let fo=1-dd;fo=fo*fo*(3-2*fo);moved=true;
+        if(op.t==='push'){sx-=op.dx*fo;sy-=(op.dy||0)*fo}else if(op.t==='scale'){const k=1-op.k*fo;sx=op.cx+dx*k;sy=op.cy+dy*k}else if(op.t==='scaleX'){const k=1-op.k*fo;sx=op.cx+dx*k}
+        else if(op.t==='scaleD'){const pr=(dx*op.ux+dy*op.uy)*op.k*fo;sx-=pr*op.ux;sy-=pr*op.uy}}
+      if(!moved)continue;const lx=clamp(sx,0,w-1.001),ly=clamp(sy,0,h-1.001),ix=lx|0,iy=ly|0,fx=lx-ix,fy=ly-iy,a0=(iy*w+ix)*4,a1=a0+4,a2=a0+w*4,a3=a2+4,i=(y*w+x)*4;
+      for(let q=0;q<3;q++)d[i+q]=(src[a0+q]*(1-fx)+src[a1+q]*fx)*(1-fy)+(src[a2+q]*(1-fx)+src[a3+q]*fx)*fy}
+    return}
   ops=ops.filter(op=>op&&op.r>2);if(!ops.length)return;
   let x0=w,y0=h,x1=0,y1=0;for(const op of ops){const ry=op.ry||op.r;x0=Math.min(x0,Math.floor(op.x-R.x-op.r));y0=Math.min(y0,Math.floor(op.y-R.y-ry));x1=Math.max(x1,Math.ceil(op.x-R.x+op.r));y1=Math.max(y1,Math.ceil(op.y-R.y+ry))}
   x0=Math.max(0,x0);y0=Math.max(0,y0);x1=Math.min(w,x1);y1=Math.min(h,y1);if(x1-x0<2||y1-y0<2)return;
@@ -308,7 +320,8 @@ warpOps=function(d,w,h,ops,R,prot){
   const aAt=(x,y)=>{const ix=Math.floor(x),iy=Math.floor(y),fx=x-ix,fy=y-iy;return (A(ix,iy)*(1-fx)+A(ix+1,iy)*fx)*(1-fy)+(A(ix,iy+1)*(1-fx)+A(ix+1,iy+1)*fx)*fy};
   for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){let sx=x,sy=y,moved=false;
     for(const op of L){const dx=sx-op.cx,dy=sy-op.cy,dd=(dx*dx)/(op.rx*op.rx)+(dy*dy)/(op.ry*op.ry);if(dd>=1)continue;let fo=1-dd;fo=fo*fo*(3-2*fo);moved=true;
-      if(op.t==='push'){sx-=op.dx*fo;sy-=(op.dy||0)*fo}else if(op.t==='scale'){const k=1-op.k*fo;sx=op.cx+dx*k;sy=op.cy+dy*k}else if(op.t==='scaleX'){const k=1-op.k*fo;sx=op.cx+dx*k}}
+      if(op.t==='push'){sx-=op.dx*fo;sy-=(op.dy||0)*fo}else if(op.t==='scale'){const k=1-op.k*fo;sx=op.cx+dx*k;sy=op.cy+dy*k}else if(op.t==='scaleX'){const k=1-op.k*fo;sx=op.cx+dx*k}
+      else if(op.t==='scaleD'){const pr=(dx*op.ux+dy*op.uy)*op.k*fo;sx-=pr*op.ux;sy-=pr*op.uy}}
     if(!moved||(Math.abs(sx-x)<.02&&Math.abs(sy-y)<.02))continue;const i=y*w+x;MV[i]=1;SX[i]=clamp(sx,0,w-1.001);SY[i]=clamp(sy,0,h-1.001);AW[i]=aAt(SX[i],SY[i])}
   // Abstand zum freien Hintergrund (nur im Arbeitsfeld)
   const bw=bx1-bx0,bh=by1-by0,D=new Float32Array(bw*bh);
@@ -352,3 +365,119 @@ warpOps=function(d,w,h,ops,R,prot){
       // Matting: I = a·F + (1−a)·B  →  Hintergrund an der Quelle gegen Hintergrund am Ziel tauschen
       const bs=bgAt(sx,sy,q),bd=bg[i*3+q];d[j+q]=Wv+(1-aw)*(bd-bs)*vs}}
 };}
+
+/* =========================================================
+   Paket B: neue Regler für Gesicht und Körper, mehrere Personen, schräger Kopf
+   ========================================================= */
+const v8rot=(p,c,a)=>{const co=Math.cos(a),si=Math.sin(a),dx=p.x-c.x,dy=p.y-c.y;return {x:c.x+dx*co-dy*si,y:c.y+dx*si+dy*co}};
+const v8rv=(x,y,a)=>{const co=Math.cos(a),si=Math.sin(a);return {x:x*co-y*si,y:x*si+y*co}};
+// zusätzliche Gesichts-Verformungen (im aufrechten Gesichtsrahmen)
+function v8FaceExtra(M,sh){
+  const f=M.f,P=i=>f[i],ops=[],E=M.eyeW,fw=M.fw,mw=M.mouthW;
+  if(sh.lipFull){const c=lp(P(13),P(14),.5);ops.push({t:'scaleD',x:c.x,y:c.y,r:mw*.62,ry:mw*.42,ux:0,uy:1,k:.22*sh.lipFull})}
+  if(sh.lipUpper){const p=P(0);ops.push({t:'push',x:p.x,y:p.y,r:mw*.42,ry:mw*.22,dx:0,dy:-mw*.05*sh.lipUpper})}
+  if(sh.brow){for(const idx of [FM.browR,FM.browL]){const c=centroid(f,idx);ops.push({t:'push',x:c.x,y:c.y-E*.1,r:E*1.05,ry:E*.5,dx:0,dy:-E*.09*sh.brow})}}
+  if(sh.dchin){const p=P(152),fh=M.fh;ops.push({t:'push',x:p.x,y:p.y+fh*.14,r:fw*.16,ry:fh*.085,dx:0,dy:-fh*.03*sh.dchin})}
+  if(sh.sym){const m=(P(10).x+P(152).x+P(1).x+P(168).x)/4;
+    const pairs=[[centroid(f,FM.eyeR),centroid(f,FM.eyeL),E*.9],[centroid(f,FM.browR),centroid(f,FM.browL),E*1],[P(61),P(291),mw*.35],[P(172),P(397),fw*.26],[P(234),P(454),fw*.26]];
+    for(const [a,b,r] of pairs){const tx=(a.x+(2*m-b.x))/2,ty=(a.y+b.y)/2;let dx=(tx-a.x)*sh.sym*.8,dy=(ty-a.y)*sh.sym*.8;const lim=r*.12,l=Math.hypot(dx,dy);if(l>lim){dx*=lim/l;dy*=lim/l}
+      if(l<.3)continue;ops.push({t:'push',x:a.x,y:a.y,r,dx,dy},{t:'push',x:b.x,y:b.y,r,dx:-dx,dy})}}
+  return ops}
+{const _fo=faceOps;
+faceOps=function(M,sh){
+  const f=M.f,top=f[10],bot=f[152];const th=Math.atan2(bot.x-top.x,bot.y-top.y);
+  if(Math.abs(th)<.08)return _fo(M,sh).concat(v8FaceExtra(M,sh));
+  // schräger Kopf: im aufrechten Rahmen rechnen und zurückdrehen, damit "schmaler" quer zum Gesicht wirkt
+  const c={x:(top.x+bot.x)/2,y:(top.y+bot.y)/2};const M2=Object.assign({},M,{f:f.map(p=>p?v8rot(p,c,th):p)});
+  const ops=_fo(M2,sh).concat(v8FaceExtra(M2,sh));
+  return ops.map(op=>{const p=v8rot(op,c,-th);const o={...op,x:p.x,y:p.y};
+    if(op.t==='push'){const v=v8rv(op.dx||0,op.dy||0,-th);o.dx=v.x;o.dy=v.y}
+    if(op.t==='scaleX'){const u=v8rv(1,0,-th);o.t='scaleD';o.ux=u.x;o.uy=u.y}
+    if(op.t==='scaleD'){const u=v8rv(op.ux,op.uy,-th);o.ux=u.x;o.uy=u.y}
+    if(op.ry&&op.ry!==op.r){const m=Math.max(op.r,op.ry);o.r=m;o.ry=m}// schräg: Ellipse als Kreis
+    return o})};}
+// zusätzliche Körper-Verformungen
+{const _bo=bodyOps;
+bodyOps=function(b){const ops=_bo(b);const po=AI.res.pose;if(!po)return ops;const P=i=>po.pts[i];
+  const sh=lp(P(11),P(12),.5),hp=lp(P(23),P(24),.5),sw=dist(P(11),P(12)),hw=dist(P(23),P(24)),tl=dist(sh,hp);
+  if(b.belly){const c=lp(sh,hp,.78);ops.push({t:'scaleD',x:c.x,y:c.y,r:Math.max(sw*.5,hw*.7),ry:tl*.32,ux:1,uy:0,k:-.08*b.belly})}
+  if(b.butt){for(const i of [23,24]){const p=P(i);if(p.v<.3)continue;ops.push({t:'scale',x:p.x+(i===23?1:-1)*(P(23).x>P(24).x?1:-1)*hw*.12,y:p.y+hw*.35,r:hw*.5,k:.06*b.butt})}}
+  if(b.level){const avg=(P(11).y+P(12).y)/2;for(const i of [11,12]){const p=P(i);const dy=(avg-p.y)*b.level;if(Math.abs(dy)<.5)continue;ops.push({t:'push',x:p.x,y:p.y,r:sw*.38,ry:sw*.45,dx:0,dy})}}
+  if(b.neck){const fr=AI.res.face;let c,fh;if(fr){c=centroid(fr.pts,FM.oval);let y0=1e9,y1=-1e9;for(const i of FM.oval){y0=Math.min(y0,fr.pts[i].y);y1=Math.max(y1,fr.pts[i].y)}fh=y1-y0}else{c=lp(P(7),P(8),.5);fh=dist(P(7),P(8))*1.3}
+    const room=Math.max(fh*.6,sh.y-c.y);ops.push({t:'push',x:c.x,y:c.y,r:fh*1.05,ry:Math.min(fh*1.25,room*1.05),dx:0,dy:-fh*.09*b.neck})}
+  if(b.tall){let yT=1e9,yF=-1e9,x0=1e9,x1=-1e9;for(const p of po.pts){if(p.v<.3)continue;yT=Math.min(yT,p.y);yF=Math.max(yF,p.y);x0=Math.min(x0,p.x);x1=Math.max(x1,p.x)}
+    const fr=AI.res.face;if(fr)for(const p of fr.pts){yT=Math.min(yT,p.y)}const H=yF-yT;if(H>20){yF=Math.min(S.H-1,yF+H*.02);const top=Math.max(0,yT-H*.25);
+      ops.push({t:'vstretch',x:(x0+x1)/2,y:yF,r:Math.max(sw*1.6,(x1-x0)*.75),ry:yF-top,k:.06*b.tall})}}
+  return ops};}
+// "vstretch": Person von den Füßen aus nach oben strecken (oben weich auslaufend)
+function v8VStretch(op,x,y){const dx=x-op.cx;if(Math.abs(dx)>=op.rx||y>op.cy||y<op.cy-op.ry)return null;let fx=1-(dx/op.rx)**2;fx=fx*fx*(3-2*fx);
+  const top=op.cy-op.ry,t=(y-top)/op.ry;let fy=t<.25?t/.25:1;fy=fy*fy*(3-2*fy);const k=op.k*fx*fy;return op.cy-(op.cy-y)/(1+k)}
+{const _w=warpOps;
+warpOps=function(d,w,h,ops,R,prot){
+  if(!ops||!ops.some(op=>op&&op.t==='vstretch'))return _w(d,w,h,ops,R,prot);
+  // vstretch als eigene Stufe: erst die übrigen Verformungen, dann Strecken (beide mit Hintergrund-Schutz)
+  const rest=ops.filter(op=>op&&op.t!=='vstretch');if(rest.length)_w(d,w,h,rest,R,prot);
+  for(const op of ops.filter(op=>op&&op.t==='vstretch')){
+    const H=op.ry;
+    // gleichmäßiger: eine einzige große Verschiebung von Kopf und Rumpf, Beine strecken sich
+    _w(d,w,h,[{t:'push',x:op.x,y:op.y-H*.62,r:op.r,ry:H*.62,dx:0,dy:-H*op.k*.6}],R,prot)}
+};}
+// ---------- mehrere Personen: wählen, wen die Automatik bearbeitet ----------
+function v8Persons(){const fr=AI.res&&AI.res.face;if(!fr||!fr.all||fr.all.length<2)return null;
+  const L=fr.all.map((f,i)=>({i,f,c:centroid(f,FM.oval),s:faceSize(f)})).sort((a,b)=>a.c.x-b.c.x);return L}
+function v8PersonPick(el){const L=v8Persons();if(!L)return;const cur=AI.res.face.pts;
+  const names=L.length===2?['links','rechts']:L.length===3?['links','Mitte','rechts']:L.map((_,k)=>String(k+1));
+  const items=L.map((p,k)=>[String(p.i),T('Person')+' '+T(names[k])]);const curI=String(L.find(p=>p.f===cur)?.i??0);
+  el.append(seg(T('Wen bearbeiten?'),items,curI,v=>{v8SelectPerson(+v)}),note(T('Mehrere Gesichter erkannt. Die gewählte Person blinkt kurz auf.')))}
+async function v8SelectPerson(i){let fr=AI.res.face;if(!fr||!fr.all[i])return;
+  const c0=centroid(fr.all[i],FM.oval);S.personPick={x:c0.x,y:c0.y,src:S.orig};
+  // Änderungen an der bisherigen Person erst übernehmen, damit nichts verloren geht
+  if(S.live&&S.live.changed){liveCommit();await aiEnsure('face');await aiEnsure('pose').catch(()=>{});v8ApplyPick();refreshPanel();return}
+  v8ApplyPick();liveChanged();refreshPanel()}
+function v8ApplyPick(){const fr=AI.res.face;if(!S.personPick||S.personPick.src!==S.orig||!fr||!fr.all||fr.all.length<2)return;
+  let bi=0,bd=1e18;fr.all.forEach((f,k)=>{const c=centroid(f,FM.oval);const d=(c.x-S.personPick.x)**2+(c.y-S.personPick.y)**2;if(d<bd){bd=d;bi=k}});
+  if(fr.pts===fr.all[bi])return v8PickPose();fr.pts=fr.all[bi];AI.fm=null;AI.fmKey=null;v8PickPose();flashDetection('face',fr)}
+function v8PickPose(){const fr=AI.res.face;if(!fr)return;
+  // passende Körperhaltung zur gewählten Person suchen
+  if(AI.res.poseAll&&AI.res.poseAll.length>1){const c=centroid(fr.pts,FM.oval);let best=null,bd=1e18;for(const p of AI.res.poseAll){const n=p.pts[0];const d=(n.x-c.x)**2+(n.y-c.y)**2;if(d<bd){bd=d;best=p}}if(best)AI.res.pose=best}
+}
+// ---------- schräger Kopf: Gesicht auch bei starker Neigung finden ----------
+function v8FaceRotated(task,src){const w=src.width,h=src.height;
+  for(const deg of [30,-30,55,-55,90,-90,180,125,-125]){const a=deg*Math.PI/180;const co=Math.abs(Math.cos(a)),si=Math.abs(Math.sin(a));const cw=Math.ceil(w*co+h*si),ch=Math.ceil(w*si+h*co);
+    const c=mk(cw,ch),g=cx(c);g.fillStyle='#808080';g.fillRect(0,0,cw,ch);g.translate(cw/2,ch/2);g.rotate(a);g.drawImage(src,-w/2,-h/2);
+    let r;try{r=task.detect(c)}catch(e){continue}const F=r.faceLandmarks||[];if(!F.length)continue;
+    const back=p=>{const X=p.x*cw-cw/2,Y=p.y*ch-ch/2;const b=-a;const ox=X*Math.cos(b)-Y*Math.sin(b),oy=X*Math.sin(b)+Y*Math.cos(b);return {x:(ox+w/2)/w*S.W,y:(oy+h/2)/h*S.H,z:(p.z||0)*S.W}};
+    const faces=F.map(l=>l.map(back));faces.sort((p,q)=>faceSize(q)-faceSize(p));return {all:faces,pts:faces[0],rot:deg}}
+  return null}
+{const _ae=aiEnsure;
+aiEnsure=async function(kind){let r=await _ae(kind);
+  if(kind==='face'&&!r&&AI.tasks.face&&!AI.res._faceRotTried){AI.res._faceRotTried=true;try{const out=v8FaceRotated(AI.tasks.face,detectSource());if(out){AI.res.face=out;AI.fm=null;flashDetection("face",out);r=out}}catch(e){console.warn("rotdetect",e)}}
+  if(kind==='pose'&&r&&!AI.res.poseAll&&AI.tasks.pose){try{const res=AI.tasks.pose.detect(detectSource());AI.res.poseAll=(res.landmarks||[]).map(l=>({pts:l.map(p=>({x:p.x*S.W,y:p.y*S.H,v:p.visibility==null?1:p.visibility}))}))}catch(e){AI.res.poseAll=[]}}
+  if(S.personPick&&(kind==='face'||kind==='pose')){v8ApplyPick();r=AI.res[kind]}
+  return r};}
+// ---------- Bedienfelder mit den neuen Reglern ----------
+{const _mkB=mkTools;mkTools=function(){const t=_mkB();
+  const o={center:true,fmt:v=>(v>0?'+':'')+pct(v)};
+  const shape=liveTool('shapeA','Gesicht formen','face',['face','seg'],(e)=>{if(!faceGuard(e))return;const s=lk().shape;v8PersonPick(e);
+    const sl=(lab,k)=>slider(lab,s[k]||0,-1,1,.01,v=>{s[k]=v;ch()},o);
+    e.append(sl('Schmaler','slim'),sl('Kieferlinie','jaw'),sl('Kinn','chin'),sl('Doppelkinn weg','dchin'),sl('Stirn','forehead'),
+      sl('Augen','eyes'),sl('Brauen heben','brow'),sl('Nase','nose'),sl('Lippen','lips'),sl('Lippenvolumen','lipFull'),sl('Oberlippe','lipUpper'),sl('Lächeln','smile'),sl('Symmetrie','sym'),
+      note('Symmetrie gleicht linke und rechte Gesichtshälfte etwas an. Bei schräg gehaltenem Kopf wirken alle Regler entlang des Gesichts.'),protToggle());protPrefetch()});
+  const i=t.face.findIndex(x=>x&&x.id==='shapeA');if(i>=0)t.face[i]=shape;
+  const body=liveTool('bodyA','Körper formen','body',['pose','seg'],(e)=>{if(!AI.res.pose){e.append(note('<b>Kein Körper erkannt.</b> Für die Automatik sollten Schultern und Hüfte zu sehen sein. Die Pinsel-Werkzeuge funktionieren immer.'));return}
+    v8PersonPick(e);const b=S.body;const sl=(lab,k)=>slider(lab,b[k]||0,-1,1,.01,v=>{b[k]=v;liveChanged()},o);
+    e.append(sl('Taille','waist'),sl('Bauch flacher','belly'),sl('Hüfte','hips'),sl('Po','butt'),sl('Schultern','shoulders'),sl('Schultern gerade','level'),
+      sl('Arme','arms'),sl('Brust','bust'),sl('Kopf','head'),sl('Hals länger','neck'),sl('Größer','tall'),
+      note('Plus heißt bei Taille, Bauch, Armen und Schultern schlanker, bei Hüfte, Po, Brust und Kopf größer. „Größer“ streckt die Person von den Füßen aus.'),protToggle());protPrefetch()},{need:['pose','seg']});
+  const j=t.body.findIndex(x=>x&&x.id==='bodyA');if(j>=0)t.body[j]=body;
+  return t};TOOLS=mkTools()}
+Object.assign(I18N.ro||{},{'Doppelkinn weg':'Fără gușă','Brauen heben':'Ridică sprâncenele','Lippenvolumen':'Volum buze','Oberlippe':'Buza de sus','Symmetrie':'Simetrie',
+  'Bauch flacher':'Burtă mai plată','Po':'Fese','Schultern gerade':'Umeri drepți','Hals länger':'Gât mai lung','Größer':'Mai înalt','Wen bearbeiten?':'Pe cine editezi?','Person':'Persoana','links':'stânga','rechts':'dreapta','Mitte':'mijloc',
+  'Mehrere Gesichter erkannt. Die gewählte Person blinkt kurz auf.':'Mai multe fețe recunoscute. Persoana aleasă clipește scurt.',
+  'Symmetrie gleicht linke und rechte Gesichtshälfte etwas an. Bei schräg gehaltenem Kopf wirken alle Regler entlang des Gesichts.':'Simetria apropie puțin cele două jumătăți ale feței. La capul înclinat, toate glisoarele lucrează de-a lungul feței.',
+  'Plus heißt bei Taille, Bauch, Armen und Schultern schlanker, bei Hüfte, Po, Brust und Kopf größer. „Größer“ streckt die Person von den Füßen aus.':'Plus înseamnă mai subțire la talie, burtă, brațe și umeri, mai mare la șolduri, fese, bust și cap. „Mai înalt” întinde persoana de la picioare.'});
+Object.assign(I18N.it||{},{'Doppelkinn weg':'Via il doppio mento','Brauen heben':'Alza sopracciglia','Lippenvolumen':'Volume labbra','Oberlippe':'Labbro superiore','Symmetrie':'Simmetria',
+  'Bauch flacher':'Pancia più piatta','Po':'Glutei','Schultern gerade':'Spalle dritte','Hals länger':'Collo più lungo','Größer':'Più alto','Wen bearbeiten?':'Chi modificare?','Person':'Persona','links':'sinistra','rechts':'destra','Mitte':'centro',
+  'Mehrere Gesichter erkannt. Die gewählte Person blinkt kurz auf.':'Più volti riconosciuti. La persona scelta lampeggia brevemente.',
+  'Symmetrie gleicht linke und rechte Gesichtshälfte etwas an. Bei schräg gehaltenem Kopf wirken alle Regler entlang des Gesichts.':'La simmetria avvicina un po’ le due metà del viso. Con la testa inclinata tutti i cursori agiscono lungo il viso.',
+  'Plus heißt bei Taille, Bauch, Armen und Schultern schlanker, bei Hüfte, Po, Brust und Kopf größer. „Größer“ streckt die Person von den Füßen aus.':'Più significa più snello per vita, pancia, braccia e spalle, più grande per fianchi, glutei, seno e testa. „Più alto” allunga la persona dai piedi.'});
