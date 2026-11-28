@@ -240,3 +240,115 @@ Object.assign(I18N.it,{'Lichtrichtung':'Direzione della luce','Weichheit':'Morbi
   'Tipp nach einem neuen Hintergrund: „Richtung aus dem Hintergrund“ und Stärke auf etwa 40 %. Die Tiefe dafür berechnet die KI auf deinem Handy.':'Consiglio dopo un nuovo sfondo: „Direzione dallo sfondo” e intensità al 40 % circa. La profondità la calcola l’IA sul tuo telefono.',
   'Keine klare Lichtrichtung im Hintergrund':'Nessuna direzione chiara della luce nello sfondo','Licht kommt jetzt wie im Hintergrund':'Ora la luce arriva come nello sfondo','Nicht möglich':'Non possibile',
   'Die Tiefen-KI konnte nicht starten.':'L’IA della profondità non è partita.'});
+
+/* ---------- Hintergrund-Schutz, Stufe 2: Person verformen, Hintergrund unverformt lassen ----------
+   Die Person wird für sich verformt und über den UNVERFORMTEN Hintergrund gelegt. Wo die Person schmaler wird,
+   entsteht ein schmaler Spalt; der wird Stück für Stück mit echten Hintergrund-Stücken aus der Nähe gefüllt,
+   immer zuerst dort, wo Kanten (Fugen, Rahmen) hineinlaufen, damit Linien gerade weiterlaufen. */
+function v8Fill(rgb,hole,src,w,h,bx0,by0,bx1,by1){
+  // Jeder Lückenpunkt schaut in 32 Richtungen, bis er echten Hintergrund trifft, und prüft, wie gleichmäßig der
+  // Hintergrund in dieser Richtung weiterläuft. Die gleichmäßigste Richtung gewinnt: Läuft eine Fuge auf die Lücke zu,
+  // ist das genau ihre Richtung – sie wird gerade fortgesetzt. Auf glatten Flächen ist jede Richtung gleich gut.
+  const ND=32,MAXL=Math.max(40,Math.min(160,Math.round(Math.max(bx1-bx0,by1-by0)*.5))),NS=7;
+  const dx=new Float32Array(ND),dy=new Float32Array(ND);for(let k=0;k<ND;k++){dx[k]=Math.cos(k*Math.PI*2/ND);dy[k]=Math.sin(k*Math.PI*2/ND)}
+  const list=[];for(let y=by0;y<by1;y++)for(let x=bx0;x<bx1;x++){const i=y*w+x;if(hole[i])list.push(i)}
+  if(!list.length)return 0;const out=new Float32Array(list.length*3);
+  const sr=new Float32Array(NS*3);const cand=new Float32Array(ND*5);
+  // Strukturtensor der bekannten Pixel: wo läuft eine Kante/Fuge und wie deutlich?
+  const n=w*h,lu=j=>.3*rgb[j*3]+.59*rgb[j*3+1]+.11*rgb[j*3+2];const okp=j=>!hole[j]&&src[j];
+  let Jxx=new Float32Array(n),Jxy=new Float32Array(n),Jyy=new Float32Array(n);
+  for(let y=by0+1;y<by1-1;y++)for(let x=bx0+1;x<bx1-1;x++){const j=y*w+x;if(!okp(j))continue;const xl=okp(j-1)?j-1:j,xr=okp(j+1)?j+1:j,yu=okp(j-w)?j-w:j,yd=okp(j+w)?j+w:j;
+    const gx=xr!==xl?(lu(xr)-lu(xl))/(xr-xl):0,gy=yd!==yu?(lu(yd)-lu(yu))/((yd-yu)/w):0;Jxx[j]=gx*gx;Jxy[j]=gx*gy;Jyy[j]=gy*gy}
+  Jxx=blur1(Jxx,w,h,2);Jxy=blur1(Jxy,w,h,2);Jyy=blur1(Jyy,w,h,2);
+  const bonus=(j,ux,uy,dd)=>{const a=Jxx[j],b=Jxy[j],c=Jyy[j],tr=a+c;if(tr<4)return 0;const d=Math.sqrt((a-c)*(a-c)+4*b*b),l1=(tr+d)/2,l2=(tr-d)/2,coh=((l1-l2)/(l1+l2+1e-6))**2;
+    // Gefälle-Richtung = Eigenvektor zu l1; Kantenrichtung senkrecht dazu
+    let ex=b,ey=l1-a;if(Math.abs(ex)+Math.abs(ey)<1e-6){ex=1;ey=0}const el=Math.hypot(ex,ey);ex/=el;ey/=el;const perp=dd*Math.abs(ux*ex+uy*ey);
+    // nur wenn der Lückenpunkt wirklich auf der Verlängerung der Linie liegt (seitlicher Abstand < ~1,5 px)
+    return coh*Math.min(1,Math.sqrt(l1)/12)*Math.exp(-(perp*perp)/2.2)};
+  list.forEach((i,li)=>{const x=i%w,y=(i/w)|0;let nc=0;
+    for(let k=0;k<ND;k++){let t=1,hit=-1;
+      for(;t<MAXL;t++){const xx=Math.round(x+dx[k]*t),yy=Math.round(y+dy[k]*t);if(xx<bx0||xx>=bx1||yy<by0||yy>=by1)break;const j=yy*w+xx;if(!hole[j]&&src[j]){hit=t;break}if(!hole[j]&&!src[j])break}
+      if(hit<0)continue;
+      let n=0;for(let u=0;u<NS;u++){const tt=hit+3+u*1.5;const xx=Math.round(x+dx[k]*tt),yy=Math.round(y+dy[k]*tt);if(xx<bx0||xx>=bx1||yy<by0||yy>=by1)break;const j=yy*w+xx;if(hole[j]||!src[j])break;sr[n*3]=rgb[j*3];sr[n*3+1]=rgb[j*3+1];sr[n*3+2]=rgb[j*3+2];n++}
+      if(n<3)continue;let mr=0,mg=0,mb=0;for(let u=0;u<n;u++){mr+=sr[u*3];mg+=sr[u*3+1];mb+=sr[u*3+2]}mr/=n;mg/=n;mb/=n;
+      let v=0;for(let u=0;u<n;u++){const a=sr[u*3]-mr,b=sr[u*3+1]-mg,c=sr[u*3+2]-mb;v+=a*a+b*b+c*c}v/=n;
+      // Wert: die nächsten zwei Hintergrundpixel in dieser Richtung
+      const j0=Math.round(y+dy[k]*hit)*w+Math.round(x+dx[k]*hit);
+      // Wert aus etwas Abstand zur Kante nehmen (direkt an der Kante sind Pixel oft noch mit Haut/Haar vermischt)
+      const r=(sr[3]+sr[6])/2,g=(sr[4]+sr[7])/2,b=(sr[5]+sr[8])/2;
+      let bo=0;for(let u=0;u<3;u++){const tt=hit+u*2;const xx=Math.round(x+dx[k]*tt),yy=Math.round(y+dy[k]*tt);if(xx<bx0||xx>=bx1||yy<by0||yy>=by1)break;bo=Math.max(bo,bonus(yy*w+xx,dx[k],dy[k],tt))}
+      cand[nc*5]=(v+20)*(1-.92*bo)+hit*.3;cand[nc*5+1]=r;cand[nc*5+2]=g;cand[nc*5+3]=b;cand[nc*5+4]=hit;nc++}
+    if(!nc){out[li*3]=-1;return}
+    let best=1e30;for(let c=0;c<nc;c++)if(cand[c*5]<best)best=cand[c*5];
+    const sc=Math.max(6,best*.25);let R=0,G=0,B=0,W=0;
+    for(let c=0;c<nc;c++){const wt=Math.exp(-(cand[c*5]-best)/sc);R+=cand[c*5+1]*wt;G+=cand[c*5+2]*wt;B+=cand[c*5+3]*wt;W+=wt}
+    out[li*3]=R/W;out[li*3+1]=G/W;out[li*3+2]=B/W});
+  list.forEach((i,li)=>{if(out[li*3]>=0){rgb[i*3]=out[li*3];rgb[i*3+1]=out[li*3+1];rgb[i*3+2]=out[li*3+2];hole[i]=0}});
+  // feine Ausreißer (einzelne Strich-Pixel) mit 3×3-Median glätten; echte, breitere Fugen bleiben stehen
+  {const cp=Float32Array.from(rgb);const vals=new Array(9);
+   list.forEach((i,li)=>{if(out[li*3]<0)return;const x=i%w,y=(i/w)|0;if(x<bx0+1||x>=bx1-1||y<by0+1||y>=by1-1)return;let m=0;
+     for(let dy=-1;dy<=1;dy++)for(let dx2=-1;dx2<=1;dx2++){const j=i+dy*w+dx2;vals[m++]=j};
+     vals.sort((p,q)=>(cp[p*3]+cp[p*3+1]+cp[p*3+2])-(cp[q*3]+cp[q*3+1]+cp[q*3+2]));const md=vals[4];rgb[i*3]=cp[md*3];rgb[i*3+1]=cp[md*3+1];rgb[i*3+2]=cp[md*3+2]})}
+  // Reste (nichts gefunden): Mittel der Nachbarn, von außen nach innen
+  for(let pass=0;pass<40;pass++){let any=false;for(const i of list){if(!hole[i])continue;let r=0,g=0,b=0,n=0;for(const j of [i-1,i+1,i-w,i+w]){if(j>=0&&j<w*h&&!hole[j]&&(src[j]||out)){r+=rgb[j*3];g+=rgb[j*3+1];b+=rgb[j*3+2];n++}}
+    if(n){rgb[i*3]=r/n;rgb[i*3+1]=g/n;rgb[i*3+2]=b/n;hole[i]=0}else any=true}if(!any)break}
+  return 1}
+{const _warpOld=warpOps;
+warpOps=function(d,w,h,ops,R,prot){
+  if(!prot||!prot.a)return _warpOld(d,w,h,ops,R,null);
+  ops=ops.filter(op=>op&&op.r>2);if(!ops.length)return;
+  let x0=w,y0=h,x1=0,y1=0;for(const op of ops){const ry=op.ry||op.r;x0=Math.min(x0,Math.floor(op.x-R.x-op.r));y0=Math.min(y0,Math.floor(op.y-R.y-ry));x1=Math.max(x1,Math.ceil(op.x-R.x+op.r));y1=Math.max(y1,Math.ceil(op.y-R.y+ry))}
+  x0=Math.max(0,x0);y0=Math.max(0,y0);x1=Math.min(w,x1);y1=Math.min(h,y1);if(x1-x0<2||y1-y0<2)return;
+  let disp=0;for(const op of ops){const m=op.t==='push'?Math.hypot(op.dx||0,op.dy||0):Math.abs(op.k||0)*(op.r||0)*.5;if(m>disp)disp=m}
+  const Pa=prot.a,SW=S.W,SH=S.H;const A=(x,y)=>{const X=Math.min(SW-1,Math.max(0,x+R.x)),Y=Math.min(SH-1,Math.max(0,y+R.y));return Pa[Y*SW+X]};
+  const src=new Uint8ClampedArray(d);const L=ops.map(op=>({...op,cx:op.x-R.x,cy:op.y-R.y,rx:op.r,ry:op.ry||op.r})).reverse();
+  // Arbeitsfeld mit Rand für Quellstücke
+  const mg=Math.ceil(Math.max(24,disp*2.5+12));const bx0=Math.max(0,x0-mg),by0=Math.max(0,y0-mg),bx1=Math.min(w,x1+mg),by1=Math.min(h,y1+mg);
+  const n=w*h;const SX=new Float32Array(n),SY=new Float32Array(n),MV=new Uint8Array(n),AW=new Float32Array(n);
+  const aAt=(x,y)=>{const ix=Math.floor(x),iy=Math.floor(y),fx=x-ix,fy=y-iy;return (A(ix,iy)*(1-fx)+A(ix+1,iy)*fx)*(1-fy)+(A(ix,iy+1)*(1-fx)+A(ix+1,iy+1)*fx)*fy};
+  for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){let sx=x,sy=y,moved=false;
+    for(const op of L){const dx=sx-op.cx,dy=sy-op.cy,dd=(dx*dx)/(op.rx*op.rx)+(dy*dy)/(op.ry*op.ry);if(dd>=1)continue;let fo=1-dd;fo=fo*fo*(3-2*fo);moved=true;
+      if(op.t==='push'){sx-=op.dx*fo;sy-=(op.dy||0)*fo}else if(op.t==='scale'){const k=1-op.k*fo;sx=op.cx+dx*k;sy=op.cy+dy*k}else if(op.t==='scaleX'){const k=1-op.k*fo;sx=op.cx+dx*k}}
+    if(!moved||(Math.abs(sx-x)<.02&&Math.abs(sy-y)<.02))continue;const i=y*w+x;MV[i]=1;SX[i]=clamp(sx,0,w-1.001);SY[i]=clamp(sy,0,h-1.001);AW[i]=aAt(SX[i],SY[i])}
+  // Abstand zum freien Hintergrund (nur im Arbeitsfeld)
+  const bw=bx1-bx0,bh=by1-by0,D=new Float32Array(bw*bh);
+  for(let y=0;y<bh;y++)for(let x=0;x<bw;x++)D[y*bw+x]=A(x+bx0,y+by0)<.03?0:1e6;
+  for(let y=0;y<bh;y++)for(let x=0;x<bw;x++){const i=y*bw+x;let v=D[i];if(!v)continue;if(x>0)v=Math.min(v,D[i-1]+1);if(y>0){v=Math.min(v,D[i-bw]+1);if(x>0)v=Math.min(v,D[i-bw-1]+1.414);if(x<bw-1)v=Math.min(v,D[i-bw+1]+1.414)}D[i]=v}
+  for(let y=bh-1;y>=0;y--)for(let x=bw-1;x>=0;x--){const i=y*bw+x;let v=D[i];if(!v)continue;if(x<bw-1)v=Math.min(v,D[i+1]+1);if(y<bh-1){v=Math.min(v,D[i+bw]+1);if(x<bw-1)v=Math.min(v,D[i+bw+1]+1.414);if(x>0)v=Math.min(v,D[i+bw-1]+1.414)}D[i]=v}
+  // Loch: Personen-Saum (bis Verschiebung+Rand tief), dort wo hinter der Person Hintergrund gebraucht wird
+  let dAct=0;for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const i=y*w+x;if(MV[i]){const m=Math.hypot(SX[i]-x,SY[i]-y);if(m>dAct)dAct=m}}
+  const band=Math.max(disp,dAct)+5;const hole=new Uint8Array(n),srcOK=new Uint8Array(n);let need=false;
+  for(let y=by0;y<by1;y++)for(let x=bx0;x<bx1;x++){const i=y*w+x,dd=D[(y-by0)*bw+x-bx0];
+    if(dd===0){srcOK[i]=1;continue}
+    if(dd<=band+2)hole[i]=1}
+  // Hintergrund direkt an der Kante ist oft noch mit Haut/Stoff vermischt: die ersten 3 Pixel nicht als Quelle nehmen, sondern mitfüllen
+  {const e=new Uint8Array(n);for(let y=by0;y<by1;y++)for(let x=bx0;x<bx1;x++){const i=y*w+x;if(!srcOK[i])continue;let near=false;
+     if(A(x,y)>.03)near=true;
+     for(let dy=-1;dy<=1&&!near;dy++){const yy=y+dy;if(yy<by0||yy>=by1)continue;for(let dx=-1;dx<=1;dx++){const xx=x+dx;if(xx<bx0||xx>=bx1)continue;if(!srcOK[yy*w+xx]){near=true;break}}}
+     if(near)e[i]=1}
+   for(let i=0;i<n;i++)if(e[i]){srcOK[i]=0;hole[i]=1;}}
+  for(let i=0;i<n;i++)if(MV[i]&&AW[i]<.985&&hole[i]){need=true;break}
+  // Hintergrund-Ebene (RGB float). Mit haargenauer Freistellung wird der Hintergrund in halb durchsichtigen
+  // Kantenpixeln zurückgerechnet (Bild = a·Person + (1−a)·Hintergrund), so bleiben Fugen dicht an der Kante erhalten.
+  const bg=new Float32Array(n*3);for(let y=by0;y<by1;y++)for(let x=bx0;x<bx1;x++){const i=y*w+x;bg[i*3]=src[i*4];bg[i*3+1]=src[i*4+1];bg[i*3+2]=src[i*4+2]}
+  const VAL=new Uint8Array(n);for(let i=0;i<n;i++)if(srcOK[i])VAL[i]=1;
+  if(need){// nur Loch-Teile füllen, die zusammenhängend mit gebrauchten Stellen sind: Loch auf Umgebung der bewegten Stellen begrenzen
+    const useful=new Uint8Array(n);const rr=Math.ceil(band+4);
+    for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const i=y*w+x;if(MV[i]&&(AW[i]<.985||A(x,y)<.985))useful[i]=1}
+    // dilatieren (Kasten) um rr
+    const u2=new Uint8Array(n);for(let y=by0;y<by1;y++){let last=-1e9;for(let x=bx0;x<bx1;x++){if(useful[y*w+x])last=x;if(x-last<=rr)u2[y*w+x]=1}last=1e9;for(let x=bx1-1;x>=bx0;x--){if(useful[y*w+x])last=x;if(last-x<=rr)u2[y*w+x]=1}}
+    const u3=new Uint8Array(n);for(let x=bx0;x<bx1;x++){let last=-1e9;for(let y=by0;y<by1;y++){if(u2[y*w+x])last=y;if(y-last<=rr)u3[y*w+x]=1}last=1e9;for(let y=by1-1;y>=by0;y--){if(u2[y*w+x])last=y;if(last-y<=rr)u3[y*w+x]=1}}
+    let cnt=0;for(let i=0;i<n;i++){if(hole[i]&&!u3[i])hole[i]=0;if(hole[i])cnt++}
+    const holeCopy=Uint8Array.from(hole);for(let i=0;i<n;i++)if(hole[i])VAL[i]=1;
+    if(cnt)v8Fill(bg,hole,srcOK,w,h,bx0,by0,bx1,by1);
+    prot._filled=holeCopy}
+  const bgAt=(x,y,c)=>{const ix=Math.floor(x),iy=Math.floor(y),fx=x-ix,fy=y-iy,i0=(iy*w+ix)*3,i1=i0+3,i2=i0+w*3,i3=i2+3;return (bg[i0+c]*(1-fx)+bg[i1+c]*fx)*(1-fy)+(bg[i2+c]*(1-fx)+bg[i3+c]*fx)*fy};
+  for(let y=by0;y<by1;y++)for(let x=bx0;x<bx1;x++){const i=y*w+x,j=i*4;
+    if(!MV[i]){ // unbewegt: Saum-Pixel, deren Hintergrund ersetzt wurde, bleiben wie im Original
+      continue}
+    const sx=SX[i],sy=SY[i],ix=sx|0,iy=sy|0,fx=sx-ix,fy=sy-iy,a0=(iy*w+ix)*4,a1=a0+4,a2=a0+w*4,a3=a2+4;const aw=AW[i];
+    const vs=VAL[a0>>2]&VAL[(a1>>2)]&VAL[a2>>2]&VAL[a3>>2]&VAL[i];
+    for(let q=0;q<3;q++){const Wv=(src[a0+q]*(1-fx)+src[a1+q]*fx)*(1-fy)+(src[a2+q]*(1-fx)+src[a3+q]*fx)*fy;
+      // Matting: I = a·F + (1−a)·B  →  Hintergrund an der Quelle gegen Hintergrund am Ziel tauschen
+      const bs=bgAt(sx,sy,q),bd=bg[i*3+q];d[j+q]=Wv+(1-aw)*(bd-bs)*vs}}
+};}
