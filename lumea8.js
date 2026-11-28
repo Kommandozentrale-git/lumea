@@ -481,3 +481,153 @@ Object.assign(I18N.it||{},{'Doppelkinn weg':'Via il doppio mento','Brauen heben'
   'Mehrere Gesichter erkannt. Die gewählte Person blinkt kurz auf.':'Più volti riconosciuti. La persona scelta lampeggia brevemente.',
   'Symmetrie gleicht linke und rechte Gesichtshälfte etwas an. Bei schräg gehaltenem Kopf wirken alle Regler entlang des Gesichts.':'La simmetria avvicina un po’ le due metà del viso. Con la testa inclinata tutti i cursori agiscono lungo il viso.',
   'Plus heißt bei Taille, Bauch, Armen und Schultern schlanker, bei Hüfte, Po, Brust und Kopf größer. „Größer“ streckt die Person von den Füßen aus.':'Più significa più snello per vita, pancia, braccia e spalle, più grande per fianchi, glutei, seno e testa. „Più alto” allunga la persona dai piedi.'});
+
+/* =========================================================
+   Paket C: eigene Looks, Projekt weiterbearbeiten, Farbberatung, Vorher-Nachher-Video, große Fotos
+   ========================================================= */
+// ---------- C1 eigene Looks ----------
+const MYL_KEY='lumea-mylooks';
+function myLooks(){try{return JSON.parse(localStorage.getItem(MYL_KEY)||'[]')}catch(e){return []}}
+function myLooksSet(a){try{localStorage.setItem(MYL_KEY,JSON.stringify(a.slice(0,24)));return true}catch(e){toast(T('Speicher voll – bitte einen Look löschen.'));return false}}
+function v8LookMerge(src){const L=LOOK0();for(const k in src){if(src[k]&&typeof src[k]==='object'&&!Array.isArray(src[k]))L[k]={...L[k],...src[k]};else L[k]=src[k]}return L}
+function v8FaceCrop(M){const f=M.f,R=M.R;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const i of FM.oval){x0=Math.min(x0,f[i].x);x1=Math.max(x1,f[i].x);y0=Math.min(y0,f[i].y);y1=Math.max(y1,f[i].y)}
+  const cw=(x1-x0)*1.25,chh=cw*208/172,cxp=(x0+x1)/2,cyp=(y0+y1)/2;return {x:cxp-cw/2-R.x,y:cyp-chh/2-R.y,w:cw,h:chh}}
+function myLooksBox(){const box=h('div',{class:'mylooks'});const M=faceModel();
+  const draw=()=>{box.innerHTML='';const list=myLooks();box.append(h('div',{class:'ttl'},T('Meine Looks')));
+    if(list.length){const row=h('div',{class:'hs'});const C=M?v8FaceCrop(M):null;const tmp=M?mk(M.R.w,M.R.h):null;
+      list.forEach((it,i)=>{const cv=h('canvas',{width:120,height:145});
+        const b=h('button',{class:'card',onclick:()=>{S.look=v8LookMerge(JSON.parse(JSON.stringify(it.look)));S.lookSel=null;if(S.live)S.live.changed=true;liveChanged();toast(T('Look angewendet: ')+it.name)}},h('div',{class:'th'},cv),it.name);
+        const del=h('button',{class:'mldel',title:T('Löschen'),onclick:(ev)=>{ev.stopPropagation();const a=myLooks();a.splice(i,1);myLooksSet(a);draw()}},'×');b.append(del);row.append(b);
+        if(M)setTimeout(()=>{try{const id=renderFace(v8LookMerge(it.look),S.photo,true);tmp.getContext('2d').putImageData(id,0,0);cx(cv).drawImage(tmp,C.x,C.y,C.w,C.h,0,0,120,145)}catch(e){}},30+i*20)});
+      box.append(row)}
+    else box.append(note(T('Noch keine eigenen Looks. Stell einen Look ein (auch mit Make-up, Haut und Gesicht) und speichere ihn hier.')));
+    const inp=h('input',{type:'text',class:'mlname',placeholder:T('Name, z. B. Hochzeit'),maxlength:24});
+    box.append(h('div',{class:'mlsave'},inp,btn(T('Aktuellen Look speichern'),()=>{const any=JSON.stringify(S.look)!==JSON.stringify(LOOK0());if(!any){toast(T('Erst einen Look einstellen.'));return}
+      const name=(inp.value||'').trim()||(T('Mein Look')+' '+(myLooks().length+1));const a=myLooks();a.unshift({name,look:JSON.parse(JSON.stringify(S.look)),t:Date.now()});if(myLooksSet(a)){toast(T('Gespeichert: ')+name);draw()}},true)))};
+  draw();return box}
+{const _bl=buildLooks;buildLooks=function(e){_bl(e);const row=e.querySelector('.hs');const box=myLooksBox();if(row)row.after(box);else e.append(box)}}
+
+// ---------- C2 Projekt weiterbearbeiten ----------
+const PJ={db:null,lastVer:-1,saving:false,max:3};
+function pjDB(){if(PJ.db)return PJ.db;PJ.db=new Promise((res,rej)=>{const r=indexedDB.open('lumea-projekte',1);r.onupgradeneeded=()=>r.result.createObjectStore('p',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});return PJ.db}
+async function pjTx(mode,fn){const db=await pjDB();return new Promise((res,rej)=>{const tx=db.transaction('p',mode);const st=tx.objectStore('p');let out;try{out=fn(st)}catch(e){rej(e)}tx.oncomplete=()=>res(out&&out.result!==undefined?out.result:out);tx.onerror=()=>rej(tx.error)})}
+const toBlob=(c,type,q)=>new Promise(r=>c.toBlob(r,type,q));
+async function pjSave(){if(!S.photo||PJ.saving||S.live||!S.projId)return;if(PJ.lastVer===S.ver+':'+S.maskVer)return;PJ.saving=true;const ver=S.ver+':'+S.maskVer;
+  try{const th=mk(180,Math.round(180*S.H/S.W));th.getContext('2d').drawImage(exportCanvas(),0,0,th.width,th.height);
+    const rec={id:S.projId,t:Date.now(),w:S.W,h:S.H,photo:await toBlob(S.photo,'image/png'),orig:S.orig?await toBlob(S.orig,'image/jpeg',.95):null,mask:S.mask?await toBlob(S.mask,'image/png'):null,
+      bg:JSON.parse(JSON.stringify(S.bg||{type:'none'})),bgImg:S.bgImg&&S.bgImg.width?await toBlob(S.bgImg.getContext?S.bgImg:(()=>{const c=mk(S.bgImg.width,S.bgImg.height);cx(c).drawImage(S.bgImg,0,0);return c})(),'image/jpeg',.92):null,shadow:S.shadow||0,thumb:await toBlob(th,'image/jpeg',.8)};
+    await pjTx('readwrite',st=>st.put(rec));PJ.lastVer=ver;
+    const all=await pjList();for(const p of all.slice(PJ.max))await pjTx('readwrite',st=>st.delete(p.id))}
+  catch(e){console.warn('Projekt sichern',e)}finally{PJ.saving=false}}
+async function pjList(){try{const a=await pjTx('readonly',st=>st.getAll());return (a||[]).sort((x,y)=>y.t-x.t)}catch(e){return []}}
+const blobImg=b=>new Promise((res,rej)=>{const u=URL.createObjectURL(b),im=new Image();im.onload=()=>{res(im);setTimeout(()=>URL.revokeObjectURL(u),1000)};im.onerror=rej;im.src=u});
+const imgCanvas=im=>{const c=mk(im.naturalWidth||im.width,im.naturalHeight||im.height);cx(c).drawImage(im,0,0);return c};
+async function pjOpen(p){busy(true,T('Projekt wird geöffnet…'));try{const ph=await blobImg(p.photo);const keepRes=SET.res;SET.res=Math.max(SET.res,ph.naturalWidth,ph.naturalHeight);setImage(ph);SET.res=keepRes;
+    if(p.orig){const o=imgCanvas(await blobImg(p.orig));S.orig=o}if(p.mask){S.mask=imgCanvas(await blobImg(p.mask))}S.bg=p.bg||{type:'none'};if(p.bgImg)S.bgImg=imgCanvas(await blobImg(p.bgImg));S.shadow=p.shadow||0;
+    S.projId=p.id;PJ.lastVer=S.ver+':'+S.maskVer;touch();touchMask();bgDirty();toast(T('Weiter geht’s – dein Projekt ist geöffnet.'))}
+  catch(e){console.error(e);toast(T('Projekt konnte nicht geöffnet werden.'))}busy(false)}
+async function pjWelcome(){const wi=document.querySelector('#welcome .wi');if(!wi)return;let box=$('#pjBox');const list=await pjList();
+  if(!list.length){if(box)box.remove();return}
+  if(!box){box=h('div',{id:'pjBox',class:'pjbox'});const g=$('#wGrid');if(g)g.before(box);else wi.append(box)}
+  box.innerHTML='';box.append(h('div',{class:'pjt'},T('Weiterbearbeiten')));const row=h('div',{class:'pjrow'});
+  for(const p of list){const im=h('img',{alt:''});im.src=URL.createObjectURL(p.thumb);const d=new Date(p.t);
+    const b=h('button',{class:'pjc',onclick:()=>pjOpen(p)},im,h('span',{},d.toLocaleDateString()+' '+d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})));
+    const x=h('button',{class:'pjx',title:T('Entfernen'),onclick:async(ev)=>{ev.stopPropagation();await pjTx('readwrite',st=>st.delete(p.id));pjWelcome()}},'×');b.append(x);row.append(b)}
+  box.append(row,h('p',{class:'pjn'},T('Lumea merkt sich deine letzten 3 Fotos mit allen Änderungen – nur auf diesem Gerät.')))}
+{const _si=setImage;setImage=function(src){_si(src);S.projId='p'+Date.now();PJ.lastVer=-1}}
+setInterval(()=>{if(S.photo&&!S.live&&document.visibilityState==='visible')pjSave()},5000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')pjSave()});
+{const w=$('#welcome');if(w){new MutationObserver(()=>{if(!w.hidden)pjWelcome()}).observe(w,{attributes:true,attributeFilter:['hidden']});setTimeout(pjWelcome,300)}}
+
+// ---------- C3 Farbberatung ----------
+function v8Lab(r,g,b){const f=v=>{v/=255;return v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4)};const R=f(r),G=f(g),B=f(b);
+  let X=(R*.4124+G*.3576+B*.1805)/.95047,Y=R*.2126+G*.7152+B*.0722,Z=(R*.0193+G*.1192+B*.9505)/1.08883;const k=t=>t>.008856?Math.cbrt(t):7.787*t+16/116;
+  const fx=k(X),fy=k(Y),fz=k(Z);return [116*fy-16,500*(fx-fy),200*(fy-fz)]}
+function v8MaskMean(maskCv,filter){const W=S.W,H=S.H;const m=maskCv.getContext('2d',{willReadFrequently:true}).getImageData(0,0,W,H).data,p=S.photo.getContext('2d',{willReadFrequently:true}).getImageData(0,0,W,H).data;
+  const px=[];const st=Math.max(1,Math.round(Math.sqrt(W*H/60000)));for(let y=0;y<H;y+=st)for(let x=0;x<W;x+=st){const i=(y*W+x)*4;if(m[i+3]<200)continue;if(filter&&!filter(x,y))continue;px.push([p[i],p[i+1],p[i+2]])}
+  if(px.length<30)return null;px.sort((a,b)=>lumOf(...a)-lumOf(...b));const lo=Math.floor(px.length*.2),hi=Math.floor(px.length*.8);let r=0,g=0,b=0;for(let i=lo;i<hi;i++){r+=px[i][0];g+=px[i][1];b+=px[i][2]}const n=hi-lo;return [r/n,g/n,b/n]}
+const hex=c=>'#'+c.map(v=>Math.round(clamp(v,0,255)).toString(16).padStart(2,'0')).join('');
+const SEASONS={
+  'Frühling':{d:'warm, hell und klar',pal:['#ff8c69','#ffb347','#f4d35e','#9bc53d','#3fb8af','#5dade2','#f7cac9','#e2725b','#c19a6b','#fffdd0','#ff6f61','#2e8b57'],lips:['#ff7f6a','#e8735a','#ff8a8a','#d2691e'],hair:['#c8834a','#e0b062','#a0522d','#f0c27b'],metal:'Gold, Roségold',avoid:'Schwarz, kaltes Grau, sehr dunkle Kühltöne'},
+  'Sommer':{d:'kühl, hell und sanft',pal:['#b0c4de','#87a8d0','#9fb8ad','#c3b1e1','#e6a8d7','#d8a7b1','#f4c2c2','#778899','#4682b4','#bc8f8f','#e0e0f0','#5f9ea0'],lips:['#d58a94','#c76b8a','#b5838d','#e8a0b0'],hair:['#8b7d6b','#a39081','#c2b280','#6e5a4a'],metal:'Silber, Weißgold',avoid:'Orange, Senfgelb, sehr knallige Farben'},
+  'Herbst':{d:'warm, tief und gedeckt',pal:['#8b4513','#cd853f','#d2691e','#b8860b','#808000','#556b2f','#a0522d','#e2725b','#c19a6b','#800000','#2f4f4f','#daa520'],lips:['#a0522d','#b5543c','#8b3a3a','#c06040'],hair:['#6b3e26','#8b4513','#a0522d','#4a2c1d'],metal:'Gold, Bronze, Kupfer',avoid:'Pastell-Rosa, kaltes Blau, reines Weiß'},
+  'Winter':{d:'kühl, tief und klar',pal:['#000000','#ffffff','#1e3a8a','#4b0082','#c8102e','#e30b5c','#008080','#2e8b57','#36454f','#c0c0c0','#8b008b','#00bfff'],lips:['#c8102e','#8b1a4a','#a0153e','#e30b5c'],hair:['#1a1110','#2b1d1a','#3b2f2f','#4a0e0e'],metal:'Silber, Platin',avoid:'Beige, Camel, Orange-Töne'}};
+function v8ColorAnalysis(){const sg=AI.res.seg,fr=AI.res.face;if(!sg||!fr)return null;const M=faceModel();const R=M.R;
+  const inFace=(x,y)=>x>=R.x&&x<R.x+R.w&&y>=R.y&&y<R.y+R.h;const skin=v8MaskMean(sg.faceSkin,inFace)||v8MaskMean(sg.skin,inFace);if(!skin)return null;
+  const hair=v8MaskMean(sg.hair);let eye=null;try{const im=getMask(M,'iris');if(im&&im.bb){const d=S.photo.getContext('2d',{willReadFrequently:true}).getImageData(R.x,R.y,R.w,R.h).data;let r=0,g=0,b=0,n=0;for(let i=0;i<im.a.length;i++)if(im.a[i]>.5){r+=d[i*4];g+=d[i*4+1];b+=d[i*4+2];n++}if(n>8)eye=[r/n,g/n,b/n]}}catch(e){}
+  const [L,a,b]=v8Lab(...skin);const hue=Math.atan2(b,a)*180/Math.PI;const chroma=Math.hypot(a,b);
+  const tone=hue>=56?'warm':hue<=47?'kühl':'neutral';const Lh=hair?v8Lab(...hair)[0]:L;const contrast=Math.abs(L-Lh);
+  let season;if(tone==='warm')season=(L>62&&contrast<38)?'Frühling':'Herbst';else if(tone==='kühl')season=(contrast>40||L<50)?'Winter':'Sommer';
+  else season=contrast>45?(hue<51?'Winter':'Herbst'):(L>62?(hue<51?'Sommer':'Frühling'):(hue<51?'Sommer':'Herbst'));
+  return {skin,hair,eye,L,a,b,hue,chroma,tone,contrast,season}}
+function buildColors(e){const A=v8ColorAnalysis();if(!A){e.append(note(T('Für die Farbberatung braucht die App ein gut sichtbares Gesicht bei möglichst neutralem Licht.')));return}
+  const S2=SEASONS[A.season];const sw=(c,t)=>h('span',{class:'csw',style:`background:${c}`,title:t||c});
+  const toneTxt={warm:T('warm (gelblich-golden)'),'kühl':T('kühl (rosig-bläulich)'),neutral:T('neutral (dazwischen)')}[A.tone];
+  e.append(h('div',{class:'cres'},h('div',{class:'crow'},sw(hex(A.skin),T('Haut')),A.hair?sw(hex(A.hair),T('Haare')):'',A.eye?sw(hex(A.eye),T('Augen')):'',
+      h('div',{},h('b',{},T('Unterton: ')+toneTxt),h('span',{},T('Farbtyp: ')+T(A.season)+' – '+T(S2.d)))),
+    note(T('Gemessen an deiner Wangenhaut, den Haaren und den Augen in diesem Foto. Licht und Filter verfälschen das Ergebnis – am besten ein Foto bei Tageslicht ohne Filter nehmen.'))));
+  e.append(h('div',{class:'ttl'},T('Diese Farben stehen dir (Kleidung)')),h('div',{class:'cpal'},...S2.pal.map(c=>h('button',{class:'csw big',style:`background:${c}`,onclick:()=>v8TryCloth(c)}))));
+  e.append(h('div',{class:'ttl'},T('Lippenstift')),h('div',{class:'cpal'},...S2.lips.map(c=>h('button',{class:'csw big',style:`background:${c}`,onclick:()=>v8TryLips(c)}))));
+  e.append(h('div',{class:'ttl'},T('Haarfarbe')),h('div',{class:'cpal'},...S2.hair.map(c=>h('button',{class:'csw big',style:`background:${c}`,onclick:()=>v8TryHair(c)}))));
+  e.append(note('<b>'+T('Schmuck: ')+'</b>'+T(S2.metal)+'. <b>'+T('Eher meiden: ')+'</b>'+T(S2.avoid)+'.'),note(T('Tippe eine Farbe an, um sie gleich an dir auszuprobieren. „Übernehmen“ behält sie, „Verwerfen“ nimmt sie zurück.')),
+    h('div',{class:'btns'},btn(T('Übernehmen'),()=>{if(S.live){liveCommit();toast(T('Übernommen'))}},true),btn(T('Verwerfen'),()=>{if(S.live)liveDiscard()})))}
+function v8TryLips(c){liveSet('face');S.look.lips={...S.look.lips,c,a:Math.max(.6,S.look.lips.a||0),fin:S.look.lips.fin||'satin'};S.live.changed=true;liveChanged()}
+function v8TryHair(c){if(!AI.res.seg||!AI.res.seg.hair)return;liveSet('hair');Object.assign(S.hairP,{mode:'color',c1:c,amt:.7});S.live.changed=true;liveChanged()}
+function v8TryCloth(c){if(!AI.res.seg||!AI.res.seg.clothes)return;liveSet('clothes');Object.assign(S.clothP,{mode:'color',c1:c,amt:.85});S.live.changed=true;liveChanged()}
+{const _mkC=mkTools;mkTools=function(){const t=_mkC();const tool={id:'colors',name:'Farbberatung',ai:true,panel:(el,tt)=>needAI(el,['face','seg'],tt,(e)=>buildColors(e))};
+  const i=t.ki.findIndex(x=>x&&x.id==='quick');t.ki.splice(i<0?t.ki.length:i+1,0,tool);return t};TOOLS=mkTools()}
+{const _bq=buildQuick;buildQuick=function(el){_bq(el);const q=el.querySelector('.quick');if(q)q.append(h('button',{class:'qa',onclick:()=>{selectTab('ki');selectTool(TOOLS.ki.find(x=>x.id==='colors'))},html:IC(ICONS.ki)+`<b>${T('Farbberatung')}</b>`}))}}
+{const _ar=asRun;asRun=async function(text){const t=' '+asNorm(text)+' ';
+  if(/farbberat|farbtyp|unterton|welche farben|was steht mir|culori|subton|colori|sottotono|armocromia/.test(t)&&S.photo){selectTab('ki');selectTool(TOOLS.ki.find(x=>x.id==='colors'));return [T('Farbberatung geöffnet – unten siehst du deinen Unterton und passende Farben.')]}
+  return _ar(text)}}
+
+// ---------- C4 Vorher-Nachher-Video ----------
+async function v8BeforeAfterVideo(){
+  if(!window.MediaRecorder){toast(T('Video-Aufnahme wird von diesem Browser nicht unterstützt.'));return}
+  if(S.live)liveCommit();const after=exportCanvas();const before=S.orig||S.photo;
+  const W=1080,H=1920,c=mk(W,H),g=cx(c);
+  const fit=(im)=>{const s=Math.min(W*.92/im.width,H*.78/im.height);const w=im.width*s,hh=im.height*s;return {x:(W-w)/2,y:(H-hh)/2-20,w,h:hh}};
+  const fa=fit(after),fb=fit(before);const bgc=mk(W,H);{const bg=cx(bgc);bg.filter='blur(40px) brightness(.55)';bg.drawImage(after,-60,-60,W+120,H+120);bg.filter='none'}
+  const types=['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm'];const mime=types.find(t=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))||'';
+  const stream=c.captureStream(30);let rec;try{rec=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:10e6}:{videoBitsPerSecond:10e6})}catch(e){toast(T('Aufnahme konnte nicht starten.'));return}
+  const chunks=[];rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+  const done=new Promise(r=>rec.onstop=r);const DUR=6.5;busy(true,T('Vorher-Nachher-Video wird erstellt…'));
+  const label=(t,x,y,al)=>{g.save();g.globalAlpha=al;g.font='600 54px system-ui,-apple-system,sans-serif';const w=g.measureText(t).width+56;g.fillStyle='rgba(0,0,0,.45)';g.beginPath();g.roundRect(x-w/2,y-46,w,80,40);g.fill();g.fillStyle='#fff';g.textAlign='center';g.fillText(t,x,y+12);g.restore()};
+  const frame=(tt)=>{g.drawImage(bgc,0,0);
+    // 0–1.2 s vorher, 1.2–3.4 s Wischen, 3.4–5 s nachher, 5–6.5 s halb/halb
+    let p;if(tt<1.2)p=0;else if(tt<3.4){const u=(tt-1.2)/2.2;p=u*u*(3-2*u)}else if(tt<5)p=1;else{const u=Math.min(1,(tt-5)/.8);p=1-.5*(u*u*(3-2*u))}
+    g.drawImage(before,fb.x,fb.y,fb.w,fb.h);
+    if(p>0){const xw=fa.x+fa.w*(1-p);g.save();g.beginPath();g.rect(xw,fa.y-2,fa.x+fa.w-xw,fa.h+4);g.clip();g.drawImage(after,fa.x,fa.y,fa.w,fa.h);g.restore();
+      if(p<1){g.fillStyle='#fff';g.fillRect(xw-3,fa.y,6,fa.h);g.beginPath();g.arc(xw,fa.y+fa.h/2,34,0,7);g.fill();g.fillStyle='#333';g.font='700 34px system-ui';g.textAlign='center';g.fillText('⇆',xw,fa.y+fa.h/2+12)}}
+    const ly=fa.y+fa.h+90;label(T('Vorher'),W*.27,ly,p<.98?1:.35);label(T('Nachher'),W*.73,ly,p>.02?1:.35);
+    g.save();g.globalAlpha=.7;g.fillStyle='#fff';g.font='500 34px system-ui';g.textAlign='center';g.fillText('Lumea',W/2,H-70);g.restore()};
+  frame(0);rec.start(250);const t0=performance.now();
+  await new Promise(res=>{const loop=()=>{const tt=(performance.now()-t0)/1000;frame(Math.min(tt,DUR));if(tt>=DUR){res();return}requestAnimationFrame(loop)};requestAnimationFrame(loop)});
+  rec.stop();await done;busy(false);const blob=new Blob(chunks,{type:(mime||'video/webm').split(';')[0]});
+  const ext=blob.type.includes('mp4')?'mp4':'webm';await saveBlob(blob,'lumea-vorher-nachher.'+ext);return blob}
+(function(){const btnE=$('#bExport');if(!btnE)return;const orig=btnE.onclick;
+  btnE.onclick=(e)=>{const before=new Set(document.querySelectorAll('.modal'));orig(e);
+    const s=[...document.querySelectorAll('.modal')].find(m=>!before.has(m));if(!s)return;const h2=s.querySelector('h2');if(!h2||h2.textContent.trim()!==T('Sichern'))return;
+    const last=s.querySelector('[data-close]');const b=h('button',{class:'btn',onclick:()=>{s.remove();v8BeforeAfterVideo()}},T('Vorher-Nachher-Video (Reel, 9:16)'));if(last)last.before(b);else s.append(b)}})();
+
+// ---------- C5 große Fotos auf schwachen Handys ----------
+function v8SafeRes(){const mem=navigator.deviceMemory||0;const cores=navigator.hardwareConcurrency||4;
+  if(mem&&mem<=2)return 1600;if(mem&&mem<=4)return 2400;if(IS_IOS&&!mem&&Math.min(screen.width,screen.height)<=375)return 2400;if(cores<=2)return 1600;return 99999}
+{const _si2=setImage;setImage=function(src){const w=src.naturalWidth||src.width,hh=src.naturalHeight||src.height;const want=SET.res,safe=v8SafeRes();
+  let use=Math.min(want,safe);const keep=SET.res;SET.res=use;
+  try{_si2(src);if(!S.photo||!S.photo.getContext('2d'))throw new Error('canvas')}
+  catch(err){console.warn('Bild zu groß, verkleinere',err);let ok=false;for(const r of [2400,1600,1200]){if(r>=use)continue;SET.res=r;try{_si2(src);ok=true;use=r;break}catch(e2){}}
+    if(!ok){SET.res=keep;toast(T('Dieses Foto ist zu groß für dieses Gerät.'));return}}
+  SET.res=keep;if(use<want&&Math.max(w,hh)>use)toast(T('Großes Foto: zum flüssigen Arbeiten auf ')+use+T(' px gebracht. Die volle Größe schafft dieses Handy nicht sicher.'))}}
+// Stile für Paket C
+(function(){const st=document.createElement('style');st.textContent=`
+.mylooks{margin:4px 0 10px}.mylooks .card{position:relative}.mldel{position:absolute;top:-4px;right:-4px;width:24px;height:24px;border-radius:12px;background:#2a2430;color:#fff;font-size:15px;line-height:22px;box-shadow:0 0 0 1px var(--stroke)}
+.mlsave{display:flex;gap:8px;align-items:center;margin-top:6px}.mlname{flex:1;min-width:0;height:38px;border-radius:12px;border:1px solid var(--stroke);background:var(--glass2);color:var(--text);padding:0 12px;font-size:14px}
+.pjbox{margin:14px 0 6px;width:100%}.pjt{font-weight:700;font-size:15px;margin-bottom:8px;text-align:left}.pjrow{display:flex;gap:10px;overflow-x:auto}
+.pjc{position:relative;flex:none;width:104px;display:flex;flex-direction:column;gap:4px;align-items:center;font-size:11px;color:var(--mute)}.pjc img{width:104px;height:130px;object-fit:cover;border-radius:14px;box-shadow:inset 0 0 0 1px var(--stroke)}
+.pjx{position:absolute;top:-4px;right:-4px;width:24px;height:24px;border-radius:12px;background:#2a2430;color:#fff;font-size:15px;line-height:22px}.pjn{font-size:11.5px;color:var(--faint);margin:6px 0 0;text-align:left}
+.cres{padding:10px 12px;border-radius:14px;background:var(--glass2);margin:4px 0 8px}.crow{display:flex;gap:10px;align-items:center}.crow div{display:flex;flex-direction:column;gap:2px;font-size:13px}.crow span.csw{flex:none}
+.csw{display:inline-block;width:28px;height:28px;border-radius:14px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}.csw.big{width:38px;height:38px;border-radius:19px}.cpal{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 10px}
+`;document.head.append(st)})();
+Object.assign(I18N.ro||{},{'Meine Looks':'Look-urile mele','Aktuellen Look speichern':'Salvează look-ul actual','Name, z. B. Hochzeit':'Nume, ex. Nuntă','Mein Look':'Look-ul meu','Weiterbearbeiten':'Continuă editarea','Farbberatung':'Consultanță culori','Übernehmen':'Aplică','Verwerfen':'Renunță','Vorher':'Înainte','Nachher':'După','Vorher-Nachher-Video (Reel, 9:16)':'Video înainte-după (Reel, 9:16)','Lippenstift':'Ruj','Haarfarbe':'Culoare păr','Diese Farben stehen dir (Kleidung)':'Aceste culori ți se potrivesc (haine)','Frühling':'Primăvară','Sommer':'Vară','Herbst':'Toamnă','Winter':'Iarnă'});
+Object.assign(I18N.it||{},{'Meine Looks':'I miei look','Aktuellen Look speichern':'Salva il look attuale','Name, z. B. Hochzeit':'Nome, es. Matrimonio','Mein Look':'Il mio look','Weiterbearbeiten':'Continua a modificare','Farbberatung':'Consulenza colori','Übernehmen':'Applica','Verwerfen':'Annulla','Vorher':'Prima','Nachher':'Dopo','Vorher-Nachher-Video (Reel, 9:16)':'Video prima-dopo (Reel, 9:16)','Lippenstift':'Rossetto','Haarfarbe':'Colore capelli','Diese Farben stehen dir (Kleidung)':'Questi colori ti donano (vestiti)','Frühling':'Primavera','Sommer':'Estate','Herbst':'Autunno','Winter':'Inverno'});
