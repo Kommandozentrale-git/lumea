@@ -98,6 +98,17 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
 .sw.pick{background:conic-gradient(#ff5a5a,#ffd25a,#7dff8a,#5ad7ff,#7a5aff,#ff5ad2,#ff5a5a);overflow:hidden}
 .sw.pick input{position:absolute;inset:-8px;opacity:0;width:48px;height:48px;cursor:pointer}
 .seg{display:flex;gap:6px;flex-wrap:wrap;flex:1;min-width:0}
+.chk{margin:6px 0 10px;padding:10px 12px;border-radius:14px;background:var(--glass2);font-size:13px}
+.chkh{display:flex;align-items:center;gap:8px;font-weight:650}.chkh.ok{color:#9fe3b4}.chkh.warn{color:#ffd28a}
+.chki{display:flex;gap:10px;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.08)}
+.chki>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}.chki span{color:var(--mute);font-size:12.5px}.chki em{font-style:normal;font-size:12.5px;color:var(--text);opacity:.9}
+.chki .btn{flex:none;height:34px;padding:0 14px}
+.rlrow{display:flex;gap:14px;align-items:center;margin:4px 0 8px}.rlside{flex:1;min-width:0}
+.rlpad{position:relative;flex:none;width:118px;height:118px;border-radius:50%;background:radial-gradient(circle at 50% 50%,rgba(255,255,255,.14),rgba(255,255,255,.03) 70%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);touch-action:none;cursor:crosshair}
+.rlpad .rlp{position:absolute;left:50%;top:50%;width:34px;height:42px;margin:-21px 0 0 -17px;border-radius:50% 50% 40% 40%;background:rgba(255,255,255,.22)}
+.rldot{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:#ffe7a8;box-shadow:0 0 14px 4px rgba(255,220,140,.7)}
+details.areas{margin:10px 0 4px;padding:2px 10px 6px;border-radius:14px;background:var(--glass2)}
+details.areas summary{cursor:pointer;padding:9px 0;font-size:13px;font-weight:650;color:var(--text);list-style-position:inside}
 .seg button{height:32px;padding:0 12px;border-radius:12px;background:var(--glass2);font-size:12.5px;color:var(--mute);font-weight:600}
 .seg button.on{color:var(--text);background:rgba(239,201,216,.16);box-shadow:inset 0 0 0 1px rgba(239,201,216,.55)}
 .btns{display:flex;gap:8px;flex-wrap:wrap}
@@ -227,7 +238,7 @@ textarea{width:100%;resize:none;height:46px;background:var(--glass2);color:var(-
 </div>
 <script>
 'use strict';
-const APP_VER='6 · 27.11.2026';
+const APP_VER='8 · 28.11.2026';
 /* Sprachen: Deutsch (Quelle), Rumänisch, Italienisch.
    Die Oberfläche ist auf Deutsch geschrieben; eine DOM-Schicht übersetzt sichtbaren Text live. */
 let LANG=(()=>{try{return localStorage.getItem('lumea-lang')||''}catch(e){return ''}})()||(/^ro/i.test(navigator.language)?'ro':/^it/i.test(navigator.language)?'it':'de');
@@ -663,7 +674,7 @@ function fxGlitter(rc,t){if(!glitTile)glitTile=makePattern('glitzer','#ffffff','
 const EX_GLOSS={key:'gloss',blend:'screen',region:fxGloss}, EX_SHIMMER={key:'shimmer',blend:'screen',region:fxGlitter};
 // skin smoothing via frequency separation
 function fxSkin(texKey,lighten){return (rc,t)=>{
-  const id=photoData(rc),d=id.data,w=rc.w,h=rc.h;
+  const id=photoData(rc),d=id.data,w=rc.w,h=rc.h,d0=Uint8ClampedArray.from(d);
   const lowR=Math.max(3,Math.round(Math.max(S.W,S.H)/(t.p.lowDiv||170)));
   const low=getBlurData(lowR,rc.x,rc.y,w,h);
   const fine=boxBlurData(d,w,h,1,2);
@@ -674,6 +685,7 @@ function fxSkin(texKey,lighten){return (rc,t)=>{
     if(tint){const L=lumOf(d[i],d[i+1],d[i+2]),tl=lumOf(tint[0],tint[1],tint[2])+1;for(let c=0;c<3;c++)d[i+c]=lerp(d[i+c],tint[c]*L/tl,ta)}
     d[i+3]=255;
   }
+  grainMatch(d,d0,w,h,rc.x,rc.y,.9+.1*tex,.3+.4*tex);
   return putData(id);
 }}
 function fxOrig(rc){const c=mk(rc.w,rc.h);cx(c).drawImage(S.orig,rc.x,rc.y,rc.w,rc.h,0,0,rc.w,rc.h);return c}
@@ -734,7 +746,11 @@ function healAt(cxp,cyp,r){
     const pd=g.getImageData(sx,sy,w,h).data;let v=0;for(let i=0;i<pd.length;i+=16){const l=lumOf(pd[i],pd[i+1],pd[i+2]);v+=Math.abs(l-lumOf(mr/mc,mg/mc,mb/mc))}
     if(v<bv){bv=v;best=pd}}
   let det=null;if(best){const bl=boxBlurData(best,w,h,Math.max(1,r/3),2);det=new Float32Array(w*h*3);for(let k=0;k<w*h;k++)for(let c=0;c<3;c++)det[k*3+c]=best[k*4+c]-bl[k*4+c]}
+  const d0=Uint8ClampedArray.from(d);
   for(let k=0;k<w*h;k++){const a=m[k];if(!a)continue;for(let c=0;c<3;c++){const v=f[k*3+c]+(det?det[k*3+c]*.85:0);d[k*4+c]=lerp(d[k*4+c],v,a)}}
+  // feine Körnung der Umgebung auch in der reparierten Stelle (nur fein, damit der Fleck nicht zurückkommt)
+  if(w>8&&h>8){let e=0,n=0;for(let k=0;k<w*h;k++)if(!m[k]){const i=k*4;const l=lumOf(d0[i],d0[i+1],d0[i+2]),r_=k%w<w-1?lumOf(d0[i+4],d0[i+5],d0[i+6]):l;e+=(l-r_)*(l-r_);n++}
+    if(n>8){const sig=Math.sqrt(e/n/2);for(let k=0;k<w*h;k++){const a=m[k];if(a<.05)continue;const x=k%w,y=(k/w)|0;const u=hash2(x+x0,y+y0)+1e-7,v=hash2(x+x0+7919,y+y0+104729);const nz=Math.sqrt(-2*Math.log(u))*Math.cos(6.2831853*v)*sig*.55*a;for(let c=0;c<3;c++)d[k*4+c]+=nz}}}
   g.putImageData(id,x0,y0);
 }
 function healTool(){
@@ -1307,6 +1323,25 @@ function blur1(a,w,h,r){if(r<1)return a;r=Math.round(r);let A=Float32Array.from(
   for(let p=0;p<2;p++){for(let y=0;y<h;y++){const o=y*w;let s=0;for(let i=-r;i<=r;i++)s+=A[o+clamp(i,0,w-1)];for(let x=0;x<w;x++){B[o+x]=s*ia;s+=A[o+Math.min(w-1,x+r+1)]-A[o+Math.max(0,x-r)]}}
     for(let x=0;x<w;x++){let s=0;for(let i=-r;i<=r;i++)s+=B[clamp(i,0,h-1)*w+x];for(let y=0;y<h;y++){A[y*w+x]=s*ia;s+=B[Math.min(h-1,y+r+1)*w+x]-B[Math.max(0,y-r)*w+x]}}}
   return A}
+// ---------- Hautporen zurückgeben (Körnung angleichen) ----------
+// Vergleicht feine Struktur (Poren, Körnung) und mittlere Struktur (Hautrelief) von Ergebnis und Original.
+// Wo durch Glätten/Reparieren zu viel verloren ging, wird passende, ortsfeste Körnung ergänzt, damit Haut nicht wie Plastik wirkt.
+// o, base: RGBA-Daten desselben Ausschnitts (w×h), ox/oy: Lage im Bild (für ortsfestes Rauschen), tf/tm: Zielanteile.
+function grainMatch(o,base,w,h,ox,oy,tf,tm,wt){
+  const n=w*h;if(n<64)return;const Lo=new Float32Array(n),Lb=new Float32Array(n);
+  for(let i=0;i<n;i++){Lo[i]=lumOf(o[i*4],o[i*4+1],o[i*4+2]);Lb[i]=lumOf(base[i*4],base[i*4+1],base[i*4+2])}
+  const bands=L=>{const b1=blur1(L,w,h,1),b3=blur1(L,w,h,3);const f=new Float32Array(n),m=new Float32Array(n);for(let i=0;i<n;i++){f[i]=L[i]-b1[i];m[i]=b1[i]-b3[i]}return [f,m]};
+  const sq=a=>{const q=new Float32Array(n);for(let i=0;i<n;i++)q[i]=a[i]*a[i];return blur1(q,w,h,5)};
+  const [fb,mb]=bands(Lb),[fo,mo]=bands(Lo);const Efb=sq(fb),Emb=sq(mb),Efo=sq(fo),Emo=sq(mo);
+  // ortsfestes Rauschen, auf dieselben Bänder gefiltert und normiert
+  const N=new Float32Array(n);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const u=hash2(x+ox,y+oy)+1e-7,v=hash2(x+ox+7919,y+oy+104729);N[y*w+x]=Math.sqrt(-2*Math.log(u))*Math.cos(6.2831853*v)}
+  const [nf,nm]=bands(N);let sf=0,sm=0;for(let i=0;i<n;i++){sf+=nf[i]*nf[i];sm+=nm[i]*nm[i]}sf=Math.sqrt(sf/n)||1;sm=Math.sqrt(sm/n)||1;
+  let added=0;
+  for(let i=0;i<n;i++){const W_=wt?wt[i]:1;if(W_<=.003)continue;
+    const df=tf*tf*Efb[i]-Efo[i],dm=tm*tm*Emb[i]-Emo[i];
+    const add=((df>0?Math.sqrt(df)*nf[i]/sf:0)+(dm>0?Math.sqrt(dm)*nm[i]/sm:0))*W_;if(!add)continue;added++;
+    const j=i*4;o[j]+=add;o[j+1]+=add;o[j+2]+=add}
+  return added}
 // draw into region-sized canvas, return {a,bb}
 function regionMask(M,draw,feather){
   const R=M.R,c=mk(R.w,R.h),g=c.getContext('2d',{willReadFrequently:true});g.translate(-R.x,-R.y);g.fillStyle='#fff';g.strokeStyle='#fff';draw(g);
@@ -1406,8 +1441,10 @@ function renderFace(look,src,raw){
   if(look.lips.a>0){const lm=getMask(M,'lips'),fin=look.lips.fin;
     tint(lm,look.lips.c,look.lips.a*(fin==='matt'?.95:.85),'shade');
     if(fin==='gloss')gloss(lm,look.lips.a*.85,.35);else if(fin==='satin')gloss(lm,look.lips.a*.35,.45);else if(fin==='metal'){gloss(lm,look.lips.a*.5,.4);shimmer(lm,look.lips.a*.8)}}
+  // Poren und Körnung dort zurückgeben, wo Glätten zu viel genommen hat (Struktur-Regler bestimmt, wie viel)
+  if(look.skin>0||look.foundation.a>0||look.underEye>0){const sk=getMask(M,'skin');grainMatch(o,base,w,h,R.x,R.y,.9+.1*(look.tex||0),.35+.4*(look.tex||0),sk&&sk.a)}
   // reshape last
-  const sh=look.shape;if(Object.values(sh).some(v=>v)){const ops=faceOps(M,sh);warpOps(o,w,h,ops,R)}
+  const sh=look.shape;if(Object.values(sh).some(v=>v)){const ops=faceOps(M,sh);warpOps(o,w,h,ops,R,SET.protect!==false?{a:protAlpha()}:null)}
   if(raw)return id;
   // write into preview canvas
   const pv=livePreviewCanvas(src);pv.getContext('2d').putImageData(id,R.x,R.y);return pv;
@@ -1427,12 +1464,18 @@ function faceOps(M,sh){
   return ops;
 }
 // sequential inverse-mapped warps; coordinates in image space, data in region R
-function warpOps(d,w,h,ops,R){
+// prot: {a:Float32Array (Personen-Alpha, volle Bildgröße)} -> Hintergrund-Schutz: die Verformung wirkt voll auf die Person,
+// klingt im Hintergrund aber schon in einem schmalen Saum neben der Kontur aus. Linien weiter weg bleiben gerade,
+// nichts wird aufgefüllt oder kopiert (keine Flecken, keine doppelten Linien).
+function warpOps(d,w,h,ops,R,prot){
   // alle Verformungen werden zu einer Abbildung zusammengesetzt und das Bild nur einmal abgetastet (scharf, ohne Flecken)
   ops=ops.filter(op=>op&&op.r>2);if(!ops.length)return;
   let x0=w,y0=h,x1=0,y1=0;for(const op of ops){const ry=op.ry||op.r;x0=Math.min(x0,Math.floor(op.x-R.x-op.r));y0=Math.min(y0,Math.floor(op.y-R.y-ry));x1=Math.max(x1,Math.ceil(op.x-R.x+op.r));y1=Math.max(y1,Math.ceil(op.y-R.y+ry))}
   x0=Math.max(0,x0);y0=Math.max(0,y0);x1=Math.min(w,x1);y1=Math.min(h,y1);if(x1-x0<2||y1-y0<2)return;
   const src=new Uint8ClampedArray(d);const L=ops.map(op=>({...op,cx:op.x-R.x,cy:op.y-R.y,rx:op.r,ry:op.ry||op.r})).reverse();
+  let G=null,gw=0;
+  if(prot&&prot.a){let disp=0;for(const op of ops){const m=op.t==='push'?Math.hypot(op.dx||0,op.dy||0):Math.abs(op.k||0)*(op.r||0)*.5;if(m>disp)disp=m}
+    const B=Math.max(5,disp*2.4+3);G=protBand(prot.a,R,w,h,x0,y0,x1,y1,B);gw=x1-x0}
   for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
     let sx=x,sy=y,moved=false;
     for(const op of L){const dx=sx-op.cx,dy=sy-op.cy,dd=(dx*dx)/(op.rx*op.rx)+(dy*dy)/(op.ry*op.ry);if(dd>=1)continue;let fo=1-dd;fo=fo*fo*(3-2*fo);moved=true;
@@ -1440,10 +1483,35 @@ function warpOps(d,w,h,ops,R){
       else if(op.t==='scale'){const k=1-op.k*fo;sx=op.cx+dx*k;sy=op.cy+dy*k}
       else if(op.t==='scaleX'){const k=1-op.k*fo;sx=op.cx+dx*k}}
     if(!moved)continue;
+    if(G){const g=G[(y-y0)*gw+(x-x0)];if(g<=0)continue;if(g<1){sx=x+(sx-x)*g;sy=y+(sy-y)*g}}
     const lx=clamp(sx,0,w-1.001),ly=clamp(sy,0,h-1.001),ix=lx|0,iy=ly|0,fx=lx-ix,fy=ly-iy,a0=(iy*w+ix)*4,a1=a0+4,a2=a0+w*4,a3=a2+4,i=(y*w+x)*4;
     for(let q=0;q<3;q++)d[i+q]=(src[a0+q]*(1-fx)+src[a1+q]*fx)*(1-fy)+(src[a2+q]*(1-fx)+src[a3+q]*fx)*fy;
   }
 }
+// Gewicht der Verformung je Pixel: 1 auf der Person, im Hintergrund weich auf 0 innerhalb von B Pixeln Abstand zur Kontur
+function protBand(a,R,w,h,x0,y0,x1,y1,B){
+  const pad=Math.ceil(B)+2,ex0=Math.max(0,x0-pad),ey0=Math.max(0,y0-pad),ex1=Math.min(w,x1+pad),ey1=Math.min(h,y1+pad),ew=ex1-ex0,eh=ey1-ey0;
+  const D=new Float32Array(ew*eh),INF=1e6;
+  for(let y=0;y<eh;y++){const yy=Math.min(S.H-1,y+ey0+R.y);for(let x=0;x<ew;x++){const xx=Math.min(S.W-1,x+ex0+R.x);D[y*ew+x]=a[yy*S.W+xx]>.35?0:INF}}
+  // Chamfer-Abstand (3-4), zwei Durchgänge
+  for(let y=0;y<eh;y++)for(let x=0;x<ew;x++){const i=y*ew+x;let v=D[i];if(!v)continue;
+    if(x>0)v=Math.min(v,D[i-1]+1);if(y>0){v=Math.min(v,D[i-ew]+1);if(x>0)v=Math.min(v,D[i-ew-1]+1.414);if(x<ew-1)v=Math.min(v,D[i-ew+1]+1.414)}D[i]=v}
+  for(let y=eh-1;y>=0;y--)for(let x=ew-1;x>=0;x--){const i=y*ew+x;let v=D[i];if(!v)continue;
+    if(x<ew-1)v=Math.min(v,D[i+1]+1);if(y<eh-1){v=Math.min(v,D[i+ew]+1);if(x<ew-1)v=Math.min(v,D[i+ew+1]+1.414);if(x>0)v=Math.min(v,D[i+ew-1]+1.414)}D[i]=v}
+  const bw=x1-x0,bh=y1-y0,G=new Float32Array(bw*bh);
+  for(let y=0;y<bh;y++)for(let x=0;x<bw;x++){const dd=D[(y+y0-ey0)*ew+(x+x0-ex0)];let t=1-dd/B;t=t<0?0:t>1?1:t;G[y*bw+x]=t*t*(3-2*t)}
+  return G}
+// bestes verfügbares Personen-Alpha: haargenaue Freistellung, sonst die Personen-Maske der Segmentierung
+let _protA=null,_protKey='';
+function protAlpha(){
+  if(typeof L6!=='undefined'&&L6.m&&L6.m.ver===S.ver&&L6.m.w===S.W&&L6.m.h===S.H)return L6.m.a;
+  const pm=AI.res&&AI.res.seg&&AI.res.geo===S.geoVer&&AI.res.seg.person;if(!pm)return null;
+  const k=S.geoVer+':'+S.W+'x'+S.H;if(_protKey!==k){const t=mk(S.W,S.H),g=t.getContext('2d',{willReadFrequently:true});g.drawImage(pm,0,0,S.W,S.H);const dd=g.getImageData(0,0,S.W,S.H).data;
+    _protA=new Float32Array(S.W*S.H+S.W+2);_protA.coarse=true;for(let i=0;i<S.W*S.H;i++){const v=dd[i*4+3]/255;_protA[i]=v<.3?0:v>.7?1:(v-.3)/.4}_protKey=k}
+  return _protA}
+function protToggle(){return seg('Hintergrund',[['on','Gerade halten'],['off','Mitziehen']],SET.protect===false?'off':'on',v=>{SET.protect=v==='on';saveSet();if(SET.protect)protPrefetch();liveChanged()})}
+// haargenaue Freistellung im Hintergrund vorbereiten, danach Vorschau neu zeichnen
+function protPrefetch(){if(typeof matteCur!=='function'||SET.protect===false)return;const v=S.ver;matteCur().then(()=>{if(S.ver===v&&S.live)liveChanged()}).catch(()=>{})}
 
 /* =========================================================
    Body (pose) reshaping
@@ -1467,7 +1535,7 @@ function bodyOps(b){
 let _bodyBase=null,_bodyKey='';
 function renderBody(b){
   const ops=bodyOps(b);const k=S.ver+':'+S.geoVer;if(_bodyKey!==k){_bodyBase=S.photo.getContext('2d',{willReadFrequently:true}).getImageData(0,0,S.W,S.H);_bodyKey=k}
-  const id=new ImageData(new Uint8ClampedArray(_bodyBase.data),S.W,S.H);warpOps(id.data,S.W,S.H,ops,{x:0,y:0});
+  const id=new ImageData(new Uint8ClampedArray(_bodyBase.data),S.W,S.H);warpOps(id.data,S.W,S.H,ops,{x:0,y:0},SET.protect!==false?{a:protAlpha()}:null);
   const pv=livePreviewCanvas(S.photo);pv.getContext('2d').putImageData(id,0,0);return pv;
 }
 
@@ -2789,7 +2857,8 @@ function liveChanged(){if(!S.live)return;S.live.changed=true;if(liveRAF)return;l
 function liveCommit(){const L=S.live;if(!L)return;cancelAnimationFrame(liveRAF);liveRAF=0;
   if(L.changed){try{const src=LIVE_R[L.kind]();snapshot();cx(S.photo).drawImage(src,0,0)}catch(e){console.error(e)}
     const geoChange=(L.kind==='face'&&Object.values(S.look.shape).some(v=>v))||L.kind==='body';touch();if(geoChange){S.geoVer++}}
-  S.live=null;S.previewSrc=null;LIVE_RESET[L.kind]();requestRender()}
+  S.live=null;S.previewSrc=null;LIVE_RESET[L.kind]();requestRender();
+}
 function liveDiscard(){const L=S.live;if(!L)return;S.live=null;S.previewSrc=null;LIVE_RESET[L.kind]();requestRender();refreshPanel()}
 function cancelLive(){S.overlay=null;S.showMask=false;S.showDepth=false;if(!S.live)S.previewSrc=null;BR.active=false;requestRender()}
 
@@ -2847,6 +2916,13 @@ const LOOKS=[
  ['Ungeschminkt frisch',{skin:.4,underEye:.5,eyes:.35,teeth:.3,shine:.4,blush:{c:'#f2a5a0',a:.18},lips:{c:'#d88a8a',a:.2,fin:'gloss'}}],
  ['Nur Haut',{skin:.55,underEye:.55,teeth:.45,eyes:.3,shine:.45}],
 ];
+// Stärke je Bereich (Feinabstimmung eines fertigen Looks)
+const LOOK_AREAS=[['skin','Haut'],['eyes','Augen'],['lips','Lippen'],['cheeks','Wangen & Kontur'],['brows','Brauen'],['shape','Form']];
+function lookAreas(L,A){if(!A)return L;const m=k=>A[k]==null?1:A[k];
+  L.skin*=m('skin');L.underEye*=m('skin');L.shine*=m('skin');L.foundation.a*=m('skin');
+  L.eyes*=m('eyes');L.shadow.a*=m('eyes');L.shadow.shim*=m('eyes');L.liner.a*=m('eyes');L.lashes.a*=m('eyes');L.iris.a*=m('eyes');
+  L.lips.a*=m('lips');L.teeth*=m('lips');L.blush.a*=m('cheeks');L.contour.a*=m('cheeks');L.highlight.a*=m('cheeks');L.brows.a*=m('brows');
+  for(const s in L.shape)L.shape[s]*=m('shape');return L}
 function lookFrom(preset,k){const L=LOOK0();for(const key in preset){const v=preset[key];if(typeof v==='number')L[key]=v*(key==='tex'?1:k);else{L[key]={...L[key],...v};for(const kk of ['a'])if(v[kk]!=null)L[key][kk]=v[kk]*k;if(key==='shape')for(const s in v)L.shape[s]=v[s]*k}}return L}
 
 /* ---------- AI readiness inside a panel ---------- */
@@ -2926,10 +3002,10 @@ makeup:[
   brushTool({id:'freckles',name:'Sommersprossen',p:{size:70,hard:.1,op:.6,pattern:'sommersprossen',color:'#000',color2:'#000',scale:1},full:fxPattern(),blend:'multiply',opts:[...SZ,sl('scale','Dichte',.5,2.5,.05)]}),
 ],
 face:[
-  liveTool('shapeA','Gesicht formen','face',['face'],(e)=>{if(!faceGuard(e))return;const s=lk().shape;
+  liveTool('shapeA','Gesicht formen','face',['face','seg'],(e)=>{if(!faceGuard(e))return;const s=lk().shape;
     const o={center:true,fmt:v=>(v>0?'+':'')+pct(v)};
     e.append(slider('Schmaler',s.slim,-1,1,.01,v=>{s.slim=v;ch()},o),slider('Kieferlinie',s.jaw,-1,1,.01,v=>{s.jaw=v;ch()},o),slider('Kinn',s.chin,-1,1,.01,v=>{s.chin=v;ch()},o),slider('Stirn',s.forehead,-1,1,.01,v=>{s.forehead=v;ch()},o),
-      slider('Augen',s.eyes,-1,1,.01,v=>{s.eyes=v;ch()},o),slider('Nase',s.nose,-1,1,.01,v=>{s.nose=v;ch()},o),slider('Lippen',s.lips,-1,1,.01,v=>{s.lips=v;ch()},o),slider('Lächeln',s.smile,-1,1,.01,v=>{s.smile=v;ch()},o))}),
+      slider('Augen',s.eyes,-1,1,.01,v=>{s.eyes=v;ch()},o),slider('Nase',s.nose,-1,1,.01,v=>{s.nose=v;ch()},o),slider('Lippen',s.lips,-1,1,.01,v=>{s.lips=v;ch()},o),slider('Lächeln',s.smile,-1,1,.01,v=>{s.smile=v;ch()},o),protToggle());protPrefetch()}),
   'sep',
   liquifyTool('push','Schieben','Kontur langsam in die gewünschte Richtung schieben.'),
   liquifyTool('grow','Vergrößern','Gedrückt halten, um einen Bereich zu vergrößern.'),
@@ -2941,7 +3017,7 @@ body:[
     const b=S.body,o={center:true,fmt:v=>(v>0?'+':'')+pct(v)};
     e.append(slider('Taille',b.waist,-1,1,.01,v=>{b.waist=v;liveChanged()},o),slider('Hüfte',b.hips,-1,1,.01,v=>{b.hips=v;liveChanged()},o),slider('Schultern',b.shoulders,-1,1,.01,v=>{b.shoulders=v;liveChanged()},o),
       slider('Arme',b.arms,-1,1,.01,v=>{b.arms=v;liveChanged()},o),slider('Brust',b.bust,-1,1,.01,v=>{b.bust=v;liveChanged()},o),slider('Kopf',b.head,-1,1,.01,v=>{b.head=v;liveChanged()},o),
-      note('Plus heißt bei Taille, Armen und Schultern schlanker, bei Hüfte, Brust und Kopf größer.'))},{need:['pose','seg']}),
+      note('Plus heißt bei Taille, Armen und Schultern schlanker, bei Hüfte, Brust und Kopf größer.'),protToggle());protPrefetch()},{need:['pose','seg']}),
   {id:'legs',name:'Beine länger',ai:true,panel:(el,t)=>needAI(el,['pose'],t,(e)=>buildLegs(e))},
   'sep',
   liquifyTool('slim','Schmaler','Auf Taille, Arme oder Beine halten.'),
@@ -3088,8 +3164,9 @@ function redrawStampThumbs(t){document.querySelectorAll('[data-st]').forEach(c=>
 function buildLooks(e){
   const row=h('div',{class:'hs'});const M=faceModel();
   const cards=LOOKS.map(([name],i)=>{const cv=h('canvas',{width:172,height:208});const th=h('div',{class:'th'},cv,h('span',{class:'shimmer'}));
-    const b=h('button',{class:'card'+(S.lookSel===i?' on':''),onclick:()=>{S.lookSel=i;S.look=lookFrom(LOOKS[i][1],S.lookAmt??1);row.querySelectorAll('.card').forEach(x=>x.classList.toggle('on',x===b));S.live.changed=true;liveChanged();const ls=S.lookSel;setTimeout(()=>{S.lookSel=ls},0)}},th,name);row.appendChild(b);return cv});
-  e.append(h('div',{class:'ttl'},'Looks für dein Foto'),row,slider('Intensität',S.lookAmt??1,0,1.3,.01,v=>{S.lookAmt=v;if(S.lookSel!=null){const ls=S.lookSel;S.look=lookFrom(LOOKS[ls][1],v);liveChanged();S.lookSel=ls}}),
+    const b=h('button',{class:'card'+(S.lookSel===i?' on':''),onclick:()=>{S.lookSel=i;S.look=lookAreas(lookFrom(LOOKS[i][1],S.lookAmt??1),S.lookArea);row.querySelectorAll('.card').forEach(x=>x.classList.toggle('on',x===b));S.live.changed=true;liveChanged();const ls=S.lookSel;setTimeout(()=>{S.lookSel=ls},0)}},th,name);row.appendChild(b);return cv});
+  e.append(h('div',{class:'ttl'},'Looks für dein Foto'),row,slider('Intensität',S.lookAmt??1,0,1.3,.01,v=>{S.lookAmt=v;if(S.lookSel!=null){const ls=S.lookSel;S.look=lookAreas(lookFrom(LOOKS[ls][1],v),S.lookArea);liveChanged();S.lookSel=ls}}),
+    lookAreaBox(),
     note('Jeder Look ist eine Mischung aus Haut, Make-up und Form. Danach kannst du in <b>Make-up</b>, <b>Haut</b> und <b>Gesicht</b> jedes Detail einzeln anpassen.'));
   // thumbnails, rendered one by one so the UI stays responsive
   const R=M.R;const crop=()=>{const f=M.f;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const i of FM.oval){x0=Math.min(x0,f[i].x);x1=Math.max(x1,f[i].x);y0=Math.min(y0,f[i].y);y1=Math.max(y1,f[i].y)}
@@ -3098,6 +3175,10 @@ function buildLooks(e){
     try{const id=renderFace(lookFrom(LOOKS[i][1],1),S.photo,true);tmp.getContext('2d').putImageData(id,0,0);const g=cx(cv);g.drawImage(tmp,C.x,C.y,C.w,C.h,0,0,172,208);const sh=cv.parentNode.querySelector('.shimmer');if(sh)sh.remove()}catch(err){console.error(err)}
     i++;setTimeout(tick,16)};setTimeout(tick,60);
 }
+function lookAreaBox(){S.lookArea=S.lookArea||{};const A=S.lookArea;const box=h('details',{class:'areas'},h('summary',{},'Stärke je Bereich'));
+  for(const [k,n] of LOOK_AREAS)box.append(slider(n,A[k]??1,0,1.5,.01,v=>{A[k]=v;if(S.lookSel!=null){const ls=S.lookSel;S.look=lookAreas(lookFrom(LOOKS[ls][1],S.lookAmt??1),A);if(S.live)S.live.changed=true;liveChanged();S.lookSel=ls}}));
+  box.append(h('div',{class:'btns'},btn('Alle Bereiche 100 %',()=>{for(const [k] of LOOK_AREAS)A[k]=1;if(S.lookSel!=null){const ls=S.lookSel;S.look=lookAreas(lookFrom(LOOKS[ls][1],S.lookAmt??1),A);liveChanged();S.lookSel=ls}refreshPanel()})));
+  return box}
 function buildQuick(el){
   const Q=[
     ['Auto-Beauty',ICONS.ki,async()=>{selectTool(TOOLS.ki[0]);await waitTool();if(AI.res.face){S.lookSel=0;S.look=lookFrom(LOOKS[0][1],1);liveChanged();refreshPanel()}}],
@@ -3494,4 +3575,5 @@ function openAssistant(){
 <script src="lumea6.js"></script>
 <script src="lumea6b.js"></script>
 <script src="lumea7.js"></script>
+<script src="lumea8.js"></script>
 </body></html>
