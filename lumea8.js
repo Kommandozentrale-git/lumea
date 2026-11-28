@@ -449,9 +449,20 @@ function v8FaceRotated(task,src){const w=src.width,h=src.height;
     const back=p=>{const X=p.x*cw-cw/2,Y=p.y*ch-ch/2;const b=-a;const ox=X*Math.cos(b)-Y*Math.sin(b),oy=X*Math.sin(b)+Y*Math.cos(b);return {x:(ox+w/2)/w*S.W,y:(oy+h/2)/h*S.H,z:(p.z||0)*S.W}};
     const faces=F.map(l=>l.map(back));faces.sort((p,q)=>faceSize(q)-faceSize(p));return {all:faces,pts:faces[0],rot:deg}}
   return null}
+// Kleines Gesicht (Ganzkörperfoto, kleines Bild): Kopf über die Körper-KI finden, vergrößern und dort suchen
+async function v8FaceZoom(task){let P=null;try{P=await aiEnsure('pose')}catch(e){}if(!P||!P.pts)return null;const q=P.pts;const ok=i=>q[i]&&(q[i].v==null||q[i].v>.4);
+  if(!ok(0))return null;const nose=q[0];let sz=0;if(ok(11)&&ok(12))sz=Math.max(sz,v8d(q[11],q[12])*1.25);if(ok(7)&&ok(8))sz=Math.max(sz,v8d(q[7],q[8])*2.6);if(ok(2)&&ok(5))sz=Math.max(sz,v8d(q[2],q[5])*5);
+  if(!sz)sz=Math.min(S.W,S.H)*.25;sz=Math.max(48,Math.min(Math.max(S.W,S.H),sz));
+  const N=512;for(const k of [1,1.5,.75])for(const deg of [0,20,-20]){const side=sz*k,x0=nose.x-side/2,y0=nose.y-side*.55;const c=mk(N,N),g=cx(c);g.fillStyle='#808080';g.fillRect(0,0,N,N);g.imageSmoothingQuality='high';
+    const a=deg*Math.PI/180;g.translate(N/2,N/2);g.rotate(a);g.translate(-N/2,-N/2);g.drawImage(S.photo,x0,y0,side,side,0,0,N,N);
+    let res;try{res=task.detect(c)}catch(e){continue}const F=res.faceLandmarks||[];if(!F.length)continue;
+    const back=p=>{let X=p.x*N-N/2,Y=p.y*N-N/2;const b=-a;const ox=X*Math.cos(b)-Y*Math.sin(b)+N/2,oy=X*Math.sin(b)+Y*Math.cos(b)+N/2;return {x:x0+ox/N*side,y:y0+oy/N*side,z:(p.z||0)*side}};
+    const faces=F.map(l=>l.map(back));faces.sort((p2,q2)=>faceSize(q2)-faceSize(p2));return {all:faces,pts:faces[0],zoom:k}}
+  return null}
 {const _ae=aiEnsure;
 aiEnsure=async function(kind){let r=await _ae(kind);
   if(kind==='face'&&!r&&AI.tasks.face&&!AI.res._faceRotTried){AI.res._faceRotTried=true;try{const out=v8FaceRotated(AI.tasks.face,detectSource());if(out){AI.res.face=out;AI.fm=null;flashDetection("face",out);r=out}}catch(e){console.warn("rotdetect",e)}}
+  if(kind==='face'&&!r&&AI.tasks.face&&!AI.res._faceZoomTried){AI.res._faceZoomTried=true;try{const out=await v8FaceZoom(AI.tasks.face);if(out){AI.res.face=out;AI.fm=null;flashDetection("face",out);r=out}}catch(e){console.warn("zoomdetect",e)}}
   if(kind==='pose'&&r&&!AI.res.poseAll&&AI.tasks.pose){try{const res=AI.tasks.pose.detect(detectSource());AI.res.poseAll=(res.landmarks||[]).map(l=>({pts:l.map(p=>({x:p.x*S.W,y:p.y*S.H,v:p.visibility==null?1:p.visibility}))}))}catch(e){AI.res.poseAll=[]}}
   if(S.personPick&&(kind==='face'||kind==='pose')){v8ApplyPick();r=AI.res[kind]}
   return r};}
