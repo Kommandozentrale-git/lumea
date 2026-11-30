@@ -1,4 +1,4 @@
-Lumea Fotostudio – Version 9
+Lumea Fotostudio – Version 9.2
 ============================
 
 Diese Dateien sind die komplette App. Es gibt kein Ablaufdatum, keine Lizenzprüfung,
@@ -52,7 +52,11 @@ die installierte App auf dem Handy läuft weiter, weil alles im Gerät gespeiche
                "Freigeben" tippst. Ganz oben im Fenster: "Schon in Gemini bearbeitet?
                Bild zurückholen" für den Rückweg. Beides steht auch im Menü "..." und
                ganz oben im KI-Assistenten (oder dort einfach "Gemini" eintippen).
-               Ob die neue Version läuft: Menü "..." ganz unten muss "Version 9.1" stehen.
+  Teilen nach   (Android, nur installierte App) In Gemini das fertige Bild öffnen,
+  Lumea        Teilen antippen und "Lumea" wählen. Lumea öffnet sich, setzt das
+               Original-Gesicht ein und zeigt das Ergebnis. Steht Lumea nicht in der
+               Liste: App vom Startbildschirm entfernen und neu installieren.
+               Ob die neue Version läuft: Startseite ganz unten "Version 9.2".
 
 
 4a. Neu in Version 8 (Paket A)

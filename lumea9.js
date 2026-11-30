@@ -46,3 +46,17 @@ Object.assign(I18N.it||{},{'Gemini':'Gemini','Mit Gemini bearbeiten':'Modifica c
   return _as9(txt)}}
 Object.assign(I18N.ro||{},{'„An Gemini teilen“ geöffnet.':'„Trimite la Gemini” deschis.'});
 Object.assign(I18N.it||{},{'„An Gemini teilen“ geöffnet.':'„Condividi con Gemini” aperto.'});
+// Version 9.2: In Gemini „Teilen → Lumea“ tippen. Das Bild kommt direkt hier an und die Originale werden eingesetzt.
+async function v9TakeShared(){
+  if(!/[?&]geteilt=1/.test(location.search))return;
+  try{history.replaceState(null,'',location.pathname)}catch(e){}
+  let blob=null;try{const c=await caches.open('lumea-share');const r=await c.match('shared-image');if(r){blob=await r.blob();await c.delete('shared-image')}}catch(e){console.warn(e)}
+  if(!blob||!blob.size){toast(T('Kein Bild angekommen. Bitte über „Gemini-Bild zurückholen“ wählen.'));return}
+  const file=new File([blob],'gemini-'+Date.now()+'.jpg',{type:blob.type||'image/jpeg'});
+  await pvOpenReturn();
+  const s=[...document.querySelectorAll('.modal')].pop();const inp=s&&s.querySelector('input[type=file]');
+  if(!inp||!window.DataTransfer){const R=await pvImg(file).catch(()=>null);if(R)setImage(R);return}
+  const dt=new DataTransfer();dt.items.add(file);inp.files=dt.files;inp.onchange()}
+setTimeout(v9TakeShared,300);
+Object.assign(I18N.ro||{},{'Kein Bild angekommen. Bitte über „Gemini-Bild zurückholen“ wählen.':'Nu a sosit nicio imagine. Alege prin „Adu înapoi imaginea Gemini”.'});
+Object.assign(I18N.it||{},{'Kein Bild angekommen. Bitte über „Gemini-Bild zurückholen“ wählen.':'Nessuna immagine arrivata. Sceglila con „Recupera immagine Gemini”.'});
