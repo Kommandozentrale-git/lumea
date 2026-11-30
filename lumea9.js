@@ -60,3 +60,20 @@ async function v9TakeShared(){
 setTimeout(v9TakeShared,300);
 Object.assign(I18N.ro||{},{'Kein Bild angekommen. Bitte über „Gemini-Bild zurückholen“ wählen.':'Nu a sosit nicio imagine. Alege prin „Adu înapoi imaginea Gemini”.'});
 Object.assign(I18N.it||{},{'Kein Bild angekommen. Bitte über „Gemini-Bild zurückholen“ wählen.':'Nessuna immagine arrivata. Sceglila con „Recupera immagine Gemini”.'});
+// Version 9.3: Sichern auf Android landet sicher im Ordner „Download“ (Galerie → Alben → Download)
+// Vorher öffnete Android nur das Teilen-Menü; ohne Auswahl wurde nichts gespeichert.
+{const _sb=saveBlob;saveBlob=async function(blob,name){
+  if(IS_IOS||IN_FRAME)return _sb(blob,name);
+  try{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},60000)}catch(e){return _sb(blob,name)}
+  const isV=blob.type.startsWith('video');
+  const s=sheet(`<h2>${T('Gespeichert')}</h2>
+    <p class="note"><b>${esc(name)}</b></p>
+    <p class="note">${T('Die Datei liegt auf deinem Handy im Ordner <b>Download</b>. Du findest sie in der <b>Galerie → Alben → Download</b> oder in <b>Eigene Dateien → Downloads</b>. Oben in der Benachrichtigung steht kurz „Download abgeschlossen“.')}</p>
+    <div class="btns v9sb"></div><button class="btn" data-close>${T('Fertig')}</button>`);
+  const row=s.querySelector('.v9sb');
+  if(canShareFile(blob,name))row.append(btn(isV?'Video teilen (WhatsApp, Instagram …)':'Bild teilen (WhatsApp, Instagram …)',async()=>{try{await shareFile(blob,name)}catch(e){}},false));
+  row.append(btn('Nochmal speichern',()=>{s.remove();saveBlob(blob,name)},false))}}
+Object.assign(I18N.ro||{},{'Gespeichert':'Salvat','Fertig':'Gata','Nochmal speichern':'Salvează din nou','Bild teilen (WhatsApp, Instagram …)':'Trimite imaginea (WhatsApp, Instagram …)','Video teilen (WhatsApp, Instagram …)':'Trimite videoclipul (WhatsApp, Instagram …)',
+  'Die Datei liegt auf deinem Handy im Ordner <b>Download</b>. Du findest sie in der <b>Galerie → Alben → Download</b> oder in <b>Eigene Dateien → Downloads</b>. Oben in der Benachrichtigung steht kurz „Download abgeschlossen“.':'Fișierul este pe telefon în dosarul <b>Download</b>. Îl găsești în <b>Galerie → Albume → Download</b> sau în <b>Fișierele mele → Descărcări</b>.'});
+Object.assign(I18N.it||{},{'Gespeichert':'Salvato','Fertig':'Fatto','Nochmal speichern':'Salva di nuovo','Bild teilen (WhatsApp, Instagram …)':'Condividi immagine (WhatsApp, Instagram …)','Video teilen (WhatsApp, Instagram …)':'Condividi video (WhatsApp, Instagram …)',
+  'Die Datei liegt auf deinem Handy im Ordner <b>Download</b>. Du findest sie in der <b>Galerie → Alben → Download</b> oder in <b>Eigene Dateien → Downloads</b>. Oben in der Benachrichtigung steht kurz „Download abgeschlossen“.':'Il file è sul telefono nella cartella <b>Download</b>. Lo trovi in <b>Galleria → Album → Download</b> o in <b>I miei file → Download</b>.'});
