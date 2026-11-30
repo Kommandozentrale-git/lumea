@@ -1,4 +1,4 @@
-Lumea Fotostudio – Version 8
+Lumea Fotostudio – Version 9
 ============================
 
 Diese Dateien sind die komplette App. Es gibt kein Ablaufdatum, keine Lizenzprüfung,
@@ -42,6 +42,15 @@ die installierte App auf dem Handy läuft weiter, weil alles im Gerät gespeiche
   - Nicht "Verlauf und Websitedaten löschen" für diese Adresse antippen.
   - Gespeicherte Nageldesigns liegen im Gerät. Fertige Bilder immer mit "Sichern"
     in die Fotos legen – das ist die eigentliche Sicherung.
+
+
+4. Neu in Version 9
+-------------------
+  Gemini-Knopf Sobald ein Foto offen ist, steht oben rechts unter "Sichern" der
+               Knopf "Gemini". Antippen öffnet sofort "An Gemini teilen" mit Vorschau,
+               Verpixeln und Wunschtext. Raus geht erst etwas, wenn du dort
+               "Freigeben" tippst. Ganz oben im Fenster: "Schon in Gemini bearbeitet?
+               Bild zurückholen" für den Rückweg. Beides steht auch im Menü "...".
 
 
 4a. Neu in Version 8 (Paket A)
