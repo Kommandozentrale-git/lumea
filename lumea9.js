@@ -38,3 +38,11 @@ function v9Gemini(){
   h2.after(box)}}
 Object.assign(I18N.ro||{},{'Gemini':'Gemini','Mit Gemini bearbeiten':'Editează cu Gemini','Schon in Gemini bearbeitet? Bild zurückholen':'Deja editată în Gemini? Adu imaginea înapoi','Foto an Gemini schicken …':'Trimite fotografia la Gemini …','Gemini-Bild zurückholen':'Adu înapoi imaginea Gemini'});
 Object.assign(I18N.it||{},{'Gemini':'Gemini','Mit Gemini bearbeiten':'Modifica con Gemini','Schon in Gemini bearbeitet? Bild zurückholen':'Già modificata in Gemini? Recupera l’immagine','Foto an Gemini schicken …':'Invia la foto a Gemini …','Gemini-Bild zurückholen':'Recupera immagine Gemini'});
+// Gemini auch im KI-Assistenten: Knopf ganz oben und Befehl „Gemini“
+{const _oa=openAssistant;openAssistant=function(){const r=_oa.apply(this,arguments);const s=[...document.querySelectorAll('.modal')].pop();if(!s||!S.photo)return r;const h2=s.querySelector('h2');
+  if(h2&&!s.querySelector('.gemtop'))h2.after(h('div',{class:'gemtop'},btn('Foto an Gemini schicken …',()=>{s.remove();v9Gemini()},true,ICONS.ki)));return r}
+ const _as9=asRun;asRun=async function(txt){const t=' '+asNorm(txt||'')+' ';
+  if(S.photo&&/gemini/.test(t)&&!/frisur|haarschnitt|coafur|tunsoare|acconciatura|unscharf|erweitern/.test(t)){[...document.querySelectorAll('.modal')].forEach(m=>{if(m.querySelector('.asst'))m.remove()});setTimeout(v9Gemini,50);return [T('„An Gemini teilen“ geöffnet.')]}
+  return _as9(txt)}}
+Object.assign(I18N.ro||{},{'„An Gemini teilen“ geöffnet.':'„Trimite la Gemini” deschis.'});
+Object.assign(I18N.it||{},{'„An Gemini teilen“ geöffnet.':'„Condividi con Gemini” aperto.'});

@@ -50,7 +50,9 @@ die installierte App auf dem Handy läuft weiter, weil alles im Gerät gespeiche
                Knopf "Gemini". Antippen öffnet sofort "An Gemini teilen" mit Vorschau,
                Verpixeln und Wunschtext. Raus geht erst etwas, wenn du dort
                "Freigeben" tippst. Ganz oben im Fenster: "Schon in Gemini bearbeitet?
-               Bild zurückholen" für den Rückweg. Beides steht auch im Menü "...".
+               Bild zurückholen" für den Rückweg. Beides steht auch im Menü "..." und
+               ganz oben im KI-Assistenten (oder dort einfach "Gemini" eintippen).
+               Ob die neue Version läuft: Menü "..." ganz unten muss "Version 9.1" stehen.
 
 
 4a. Neu in Version 8 (Paket A)
